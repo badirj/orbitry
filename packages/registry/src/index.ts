@@ -4,6 +4,7 @@ import { googleAds } from '@orbitry/connector-google-ads';
 import { appleAds } from '@orbitry/connector-apple-ads';
 import { appStoreConnect } from '@orbitry/connector-app-store-connect';
 import { googlePlay } from '@orbitry/connector-google-play';
+import { tiktokAds } from '@orbitry/connector-tiktok-ads';
 import { revenuecat } from '@orbitry/connector-revenuecat';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
@@ -25,6 +26,7 @@ export const builtinConnectors: AnyConnector[] = [
   appleAds as unknown as AnyConnector,
   appStoreConnect as unknown as AnyConnector,
   googlePlay as unknown as AnyConnector,
+  tiktokAds as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);
