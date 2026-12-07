@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-revenuecat",
+  "version": "0.1.0",
+  "description": "RevenueCat connector for Orbitry: subscription revenue via webhooks + overview metrics.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

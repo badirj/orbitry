@@ -1,0 +1,23 @@
+{
+  "name": "@orbitry/mcp",
+  "version": "0.1.0",
+  "description": "Orbitry MCP server: give AI agents scoped access to your app metrics and connections.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "orbitry-mcp": "./src/stdio.ts"
+  },
+  "scripts": {
+    "stdio": "tsx --env-file-if-exists=../../.env src/stdio.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@orbitry/connector-sdk": "*",
+    "@orbitry/core": "*",
+    "@orbitry/db": "*",
+    "zod": "^4.1.0"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/registry",
+  "version": "0.1.0",
+  "description": "The list of connectors bundled with Orbitry.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "@orbitry/connector-revenuecat": "*"
+  }
+}

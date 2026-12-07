@@ -1,0 +1,39 @@
+import type { Core } from '@orbitry/core';
+
+export interface SchedulerOptions {
+  intervalMinutes: number;
+  /** How often to look for due connections. */
+  tickSeconds?: number;
+}
+
+/**
+ * Minimal in-process scheduler: every tick, sync connections whose last sync is older than
+ * `intervalMinutes`. Runs are serialized so a slow platform never stacks up overlapping syncs.
+ * A queue (BullMQ / pg-boss) replaces this once there are publish jobs and retries to manage.
+ */
+export function startScheduler(core: Core, opts: SchedulerOptions) {
+  let running = false;
+  let stopped = false;
+  const tick = async () => {
+    if (running || stopped) return;
+    running = true;
+    try {
+      const results = await core.sync.runDue(opts.intervalMinutes);
+      if (results.length) core.ctx.logger.info('scheduled sync finished', { results });
+    } catch (err) {
+      core.ctx.logger.error('scheduler tick failed', { error: (err as Error).message });
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(tick, (opts.tickSeconds ?? 60) * 1000);
+  timer.unref?.();
+  void tick();
+  return {
+    tick,
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+    },
+  };
+}

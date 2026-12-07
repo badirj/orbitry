@@ -1,0 +1,16 @@
+{
+  "name": "@orbitry/worker",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/scheduler.ts"
+  },
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@orbitry/core": "*",
+    "@orbitry/db": "*"
+  }
+}

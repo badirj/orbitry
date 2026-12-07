@@ -1,0 +1,57 @@
+import type { Logger } from '@orbitry/connector-sdk';
+import type { Database } from '@orbitry/db';
+import { defaultRegistry, type ConnectorRegistry } from '@orbitry/registry';
+import { consoleLogger, type CoreContext } from './context';
+import { SecretBox } from './crypto';
+import { apiKeysService } from './services/apiKeys';
+import { appsService } from './services/apps';
+import { auditService } from './services/audit';
+import { authService } from './services/auth';
+import { connectionsService } from './services/connections';
+import { metricsService } from './services/metrics';
+import { syncService } from './services/sync';
+import { webhooksService } from './services/webhooks';
+
+export * from './actor';
+export * from './errors';
+export { SecretBox, hashPassword, verifyPassword, sha256 } from './crypto';
+export { newId } from './ids';
+export { consoleLogger, silentLogger, type CoreContext } from './context';
+export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
+export type { SessionInfo } from './services/auth';
+export type { App } from './services/apps';
+
+export interface CoreOptions {
+  db: Database;
+  secretKey: string;
+  registry?: ConnectorRegistry;
+  logger?: Logger;
+  fetch?: typeof fetch;
+  publicUrl?: string;
+  allowSignup?: boolean;
+}
+
+export function createCore(opts: CoreOptions) {
+  const ctx: CoreContext = {
+    db: opts.db,
+    box: new SecretBox(opts.secretKey),
+    registry: opts.registry ?? defaultRegistry,
+    logger: opts.logger ?? consoleLogger,
+    fetch: opts.fetch ?? globalThis.fetch,
+    publicUrl: opts.publicUrl ?? 'http://localhost:4000',
+    allowSignup: opts.allowSignup ?? false,
+  };
+  return {
+    ctx,
+    auth: authService(ctx),
+    apps: appsService(ctx),
+    apiKeys: apiKeysService(ctx),
+    connections: connectionsService(ctx),
+    metrics: metricsService(ctx),
+    sync: syncService(ctx),
+    webhooks: webhooksService(ctx),
+    audit: auditService(ctx),
+  };
+}
+
+export type Core = ReturnType<typeof createCore>;

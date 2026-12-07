@@ -1,0 +1,45 @@
+# Self-host Orbitry: `cp .env.example .env`, set ORBITRY_SECRET_KEY, then `docker compose up -d`.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orbitry
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orbitry}
+      POSTGRES_DB: orbitry
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U orbitry']
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://orbitry:${POSTGRES_PASSWORD:-orbitry}@postgres:5432/orbitry
+      ORBITRY_SECRET_KEY: ${ORBITRY_SECRET_KEY:?Set ORBITRY_SECRET_KEY in .env}
+      ORBITRY_PUBLIC_URL: ${ORBITRY_PUBLIC_URL:-http://localhost:4000}
+      ORBITRY_ALLOW_SIGNUP: ${ORBITRY_ALLOW_SIGNUP:-false}
+      ORBITRY_EMBEDDED_WORKER: 'true'
+      PORT: 4000
+    ports:
+      - '4000:4000'
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - api
+    command: ['npm', 'run', 'start', '-w', '@orbitry/web']
+    environment:
+      ORBITRY_API_URL: http://api:4000
+    ports:
+      - '3000:3000'
+
+volumes:
+  pgdata:

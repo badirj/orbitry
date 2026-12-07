@@ -1,0 +1,13 @@
+{
+  "name": "@orbitry/connector-sdk",
+  "version": "0.1.0",
+  "description": "Interface and helpers for building Orbitry connectors.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  }
+}

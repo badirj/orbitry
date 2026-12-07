@@ -1,0 +1,16 @@
+{
+  "name": "@orbitry/core",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "@orbitry/db": "*",
+    "@orbitry/registry": "*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.1.0"
+  }
+}

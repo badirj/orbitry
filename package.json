@@ -1,0 +1,31 @@
+{
+  "name": "orbitry",
+  "private": true,
+  "description": "The open-source growth OS for mobile apps. Agent-ready.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "packages/connectors/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @orbitry/api",
+    "dev:web": "npm run dev -w @orbitry/web",
+    "worker": "npm run start -w @orbitry/worker",
+    "mcp:stdio": "npm run stdio -w @orbitry/mcp",
+    "db:generate": "npm run generate -w @orbitry/db",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "build:web": "npm run build -w @orbitry/web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

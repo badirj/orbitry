@@ -1,0 +1,179 @@
+import { METRICS } from '@orbitry/connector-sdk';
+import { AppError, GROUP_BY, actorScopes, addDays, hasScope, today, type Actor, type Core, type Scope } from '@orbitry/core';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+
+export const SERVER_INFO = { name: 'orbitry', version: '0.1.0' } as const;
+
+const INSTRUCTIONS = `Orbitry is the growth control plane for the user's mobile apps.
+Start with list_apps, then get_app_overview for a quick KPI read (revenue, trials, spend, ROAS, MRR).
+Use query_metrics for anything deeper; call list_metrics to see metric names and whether each is a daily flow or a snapshot gauge.
+Dates are UTC days (YYYY-MM-DD). Money is in USD. Numbers come from connected sources (list_connections); if a metric is missing, the source for it is probably not connected yet.`;
+
+function ok(data: unknown): CallToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: { result: data } as Record<string, unknown> };
+}
+
+function fail(err: unknown): CallToolResult {
+  const message =
+    err instanceof AppError
+      ? `${err.code}: ${err.message}${err.details ? `\n${JSON.stringify(err.details)}` : ''}`
+      : err instanceof z.ZodError
+        ? `bad_request: ${z.prettifyError(err)}`
+        : `error: ${(err as Error).message}`;
+  return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+const run =
+  <A>(fn: (args: A) => Promise<unknown>) =>
+  async (args: A): Promise<CallToolResult> => {
+    try {
+      return ok(await fn(args));
+    } catch (err) {
+      return fail(err);
+    }
+  };
+
+/**
+ * Build an MCP server bound to one authenticated actor. Tools the actor has no scope for are
+ * not registered at all, so agents never see actions they cannot take.
+ */
+export function createMcpServer(core: Core, actor: Actor): McpServer {
+  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
+  const can = (scope: Scope) => hasScope(actor, scope);
+  const readOnly = { readOnlyHint: true, openWorldHint: false } as const;
+
+  server.registerTool(
+    'whoami',
+    {
+      title: 'Who am I',
+      description: 'Show the workspace and scopes of the API key this agent is using.',
+      annotations: readOnly,
+    },
+    run(async () => ({
+      workspaceId: actor.workspaceId,
+      actor: actor.type,
+      scopes: actorScopes(actor),
+      appRestriction: actor.type === 'api_key' ? actor.appIds : null,
+    })),
+  );
+
+  if (can('apps:read')) {
+    server.registerTool(
+      'list_apps',
+      {
+        title: 'List apps',
+        description: 'List the mobile apps in this workspace with their store identifiers.',
+        annotations: readOnly,
+      },
+      run(async () => core.apps.list(actor)),
+    );
+  }
+
+  if (can('metrics:read')) {
+    server.registerTool(
+      'get_app_overview',
+      {
+        title: 'App KPI overview',
+        description:
+          'KPIs for one app over the last N days compared with the previous N days: spend, installs, trials, conversions, revenue, refunds, MRR, active subscriptions, plus ROAS, CAC and trial-to-paid rate.',
+        inputSchema: {
+          appId: z.string().describe('App id from list_apps'),
+          days: z.number().int().min(1).max(365).default(7).describe('Window length in days'),
+        },
+        annotations: readOnly,
+      },
+      run(async ({ appId, days }) => core.metrics.overview(actor, appId, days)),
+    );
+
+    server.registerTool(
+      'list_metrics',
+      {
+        title: 'Metric catalogue',
+        description: 'All metric names with unit and kind (flow = summed per day, gauge = snapshot).',
+        annotations: readOnly,
+      },
+      run(async () => core.metrics.catalog()),
+    );
+
+    server.registerTool(
+      'query_metrics',
+      {
+        title: 'Query metrics',
+        description:
+          'Flexible metrics query. Flows are summed over the range; gauges return their latest value unless grouped by date. Defaults to the last 30 days.',
+        inputSchema: {
+          metrics: z
+            .array(z.string())
+            .min(1)
+            .describe(`Metric names, e.g. ${Object.keys(METRICS).slice(0, 8).join(', ')}`),
+          from: z.string().optional().describe('Start day YYYY-MM-DD (inclusive)'),
+          to: z.string().optional().describe('End day YYYY-MM-DD (inclusive), defaults to today'),
+          appIds: z.array(z.string()).optional().describe('Limit to these apps'),
+          groupBy: z.array(z.enum(GROUP_BY)).optional().describe('Dimensions to break down by'),
+          platform: z.array(z.string()).optional().describe('Filter: ios, android, web, other, all'),
+          country: z.array(z.string()).optional().describe('Filter: ISO country codes'),
+          source: z.array(z.string()).optional().describe('Filter: data source ids, e.g. revenuecat'),
+        },
+        annotations: readOnly,
+      },
+      run(async (a) => {
+        const to = a.to ?? today();
+        return core.metrics.query(actor, {
+          metrics: a.metrics,
+          from: a.from ?? addDays(to, -29),
+          to,
+          appIds: a.appIds,
+          groupBy: a.groupBy ?? [],
+          filters: { platform: a.platform, country: a.country, source: a.source },
+        });
+      }),
+    );
+  }
+
+  if (can('connections:read')) {
+    server.registerTool(
+      'list_connections',
+      {
+        title: 'List data connections',
+        description: 'Connected platforms (RevenueCat, ad networks, stores...) with status, last sync time and last error.',
+        annotations: readOnly,
+      },
+      run(async () => core.connections.list(actor)),
+    );
+
+    server.registerTool(
+      'list_connectors',
+      {
+        title: 'Available connectors',
+        description: 'Platforms Orbitry can connect to and what each one supports.',
+        annotations: readOnly,
+      },
+      run(async () =>
+        core.connections.catalog().map(({ credentialsSchema: _c, configSchema: _k, ...info }) => info),
+      ),
+    );
+  }
+
+  if (can('sync:run')) {
+    server.registerTool(
+      'sync_connection',
+      {
+        title: 'Sync a connection now',
+        description: 'Pull fresh data from one connected platform right away instead of waiting for the schedule.',
+        inputSchema: {
+          connectionId: z.string(),
+          from: z.string().optional().describe('YYYY-MM-DD'),
+          to: z.string().optional().describe('YYYY-MM-DD'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      },
+      run(async ({ connectionId, from, to }) =>
+        core.sync.run(actor, connectionId, from && to ? { from, to } : undefined),
+      ),
+    );
+  }
+
+  return server;
+}
