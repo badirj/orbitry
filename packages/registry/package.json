@@ -15,6 +15,7 @@
     "@orbitry/connector-apple-ads": "*",
     "@orbitry/connector-app-store-connect": "*",
     "@orbitry/connector-google-play": "*",
-    "@orbitry/connector-tiktok-ads": "*"
+    "@orbitry/connector-tiktok-ads": "*",
+    "@orbitry/connector-appsflyer": "*"
   }
 }
