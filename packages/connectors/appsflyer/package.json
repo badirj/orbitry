@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-appsflyer",
+  "version": "0.1.0",
+  "description": "AppsFlyer connector for Orbitry: attributed installs per media source and campaign (Pull API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

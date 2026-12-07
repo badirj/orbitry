@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-tiktok-ads",
+  "version": "0.1.0",
+  "description": "TikTok Ads connector for Orbitry (Business API v1.3).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

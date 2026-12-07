@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-google-play",
+  "version": "0.1.0",
+  "description": "Google Play connector for Orbitry: daily installs and uninstalls from Play Console Cloud Storage exports.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

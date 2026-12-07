@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-google-ads",
+  "version": "0.1.0",
+  "description": "Google Ads connector for Orbitry: daily campaign cost, clicks, app installs and campaign metadata.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

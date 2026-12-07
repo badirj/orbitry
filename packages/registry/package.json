@@ -10,6 +10,7 @@
   "dependencies": {
     "@orbitry/connector-sdk": "*",
     "@orbitry/connector-revenuecat": "*",
-    "@orbitry/connector-meta-ads": "*"
+    "@orbitry/connector-meta-ads": "*",
+    "@orbitry/connector-google-ads": "*"
   }
 }

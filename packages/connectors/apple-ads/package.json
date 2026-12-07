@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-apple-ads",
+  "version": "0.1.0",
+  "description": "Apple Ads connector for Orbitry (Apple Ads Platform API v1).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

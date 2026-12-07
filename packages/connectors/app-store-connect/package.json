@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-app-store-connect",
+  "version": "0.1.0",
+  "description": "App Store Connect connector for Orbitry: daily first-time downloads and redownloads from Sales reports.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}
