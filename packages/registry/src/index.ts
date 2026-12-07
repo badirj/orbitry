@@ -1,6 +1,7 @@
 import type { AnyConnector } from '@orbitry/connector-sdk';
 import { metaAds } from '@orbitry/connector-meta-ads';
 import { googleAds } from '@orbitry/connector-google-ads';
+import { appleAds } from '@orbitry/connector-apple-ads';
 import { revenuecat } from '@orbitry/connector-revenuecat';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
@@ -19,6 +20,7 @@ export const builtinConnectors: AnyConnector[] = [
   revenuecat as unknown as AnyConnector,
   metaAds as unknown as AnyConnector,
   googleAds as unknown as AnyConnector,
+  appleAds as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);
