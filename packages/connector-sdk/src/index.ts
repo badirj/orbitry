@@ -2,6 +2,8 @@ import type { z } from 'zod';
 import type { MetricPoint } from './metrics';
 
 export * from './metrics';
+export * from './errors';
+export * from './helpers';
 
 export type Capability =
   | 'read:metrics'
@@ -90,6 +92,8 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   lookbackDays?: number;
   /** Days pulled on the first sync of a new connection. Default: lookbackDays. */
   backfillDays?: number;
+  /** Scheduled syncs run at most this often (report APIs with daily quotas or daily files). */
+  minSyncIntervalMinutes?: number;
   /** Does the connection need to be attached to a single app? */
   scope: 'app' | 'workspace';
   /** Validate credentials against the platform. Throw with a readable message on failure. */
@@ -105,23 +109,6 @@ export function defineConnector<CS extends z.ZodType, KS extends z.ZodType>(
   def: ConnectorDefinition<CS, KS>,
 ): ConnectorDefinition<CS, KS> {
   return def;
-}
-
-export class ConnectorError extends Error {
-  constructor(
-    message: string,
-    readonly status?: number,
-  ) {
-    super(message);
-    this.name = 'ConnectorError';
-  }
-}
-
-export class ConnectorAuthError extends ConnectorError {
-  constructor(message = 'Webhook authentication failed') {
-    super(message, 401);
-    this.name = 'ConnectorAuthError';
-  }
 }
 
 /** Constant-time string comparison for webhook secrets. */

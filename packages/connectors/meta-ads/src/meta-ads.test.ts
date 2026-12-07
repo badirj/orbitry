@@ -31,7 +31,7 @@ describe('mapInsights', () => {
     );
     const byMetric = Object.fromEntries(points.map((p) => [p.metric, p]));
     expect(byMetric.spend).toMatchObject({ value: 30, country: 'TR', campaignId: '42', mode: 'set', source: 'meta-ads' });
-    expect(byMetric.installs?.value).toBe(120);
+    expect(byMetric.ad_installs?.value).toBe(120);
     expect(byMetric.impressions?.value).toBe(50000);
     expect(byMetric.clicks?.value).toBe(900);
   });
@@ -40,7 +40,7 @@ describe('mapInsights', () => {
     const points = mapInsights([{ campaign_id: '1', date_start: '2026-12-01', country: 'unknown', spend: '5' }], 1, [
       'mobile_app_install',
     ]);
-    expect(points.find((p) => p.metric === 'installs')).toMatchObject({ value: 0, country: 'ZZ' });
+    expect(points.find((p) => p.metric === 'ad_installs')).toMatchObject({ value: 0, country: 'ZZ' });
   });
 });
 

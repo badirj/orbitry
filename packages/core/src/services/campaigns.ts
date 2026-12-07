@@ -12,7 +12,7 @@ export const campaignsQueryInput = z.object({
   days: z.number().int().min(1).max(365).default(7),
 });
 
-const PERF = ['spend', 'impressions', 'clicks', 'installs'] as const;
+const PERF = ['spend', 'impressions', 'clicks', 'ad_installs'] as const;
 
 export function campaignsService(ctx: CoreContext) {
   const { db } = ctx;
@@ -56,7 +56,7 @@ export function campaignsService(ctx: CoreContext) {
         .map((r) => {
           const m = byKey.get(`${r.appId}|${r.provider}|${r.externalId}`) ?? {};
           const spend = m.spend ?? 0;
-          const installs = m.installs ?? 0;
+          const installs = m.ad_installs ?? 0;
           const clicks = m.clicks ?? 0;
           const impressions = m.impressions ?? 0;
           return {

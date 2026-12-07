@@ -106,7 +106,8 @@ describe('Meta Ads connector', () => {
     await t.req('POST', `/webhooks/${rc.json.id}`, rcEvent({ price: 150 }));
     const overview = await t.req('GET', `/v1/apps/${appId}/overview`);
     expect(overview.json.current.spend).toBe(100);
-    expect(overview.json.current.installs).toBe(44);
+    expect(overview.json.current.ad_installs).toBe(44);
+    expect(overview.json.current.installs).toBeUndefined();
     expect(overview.json.derived.current.roas).toBe(1.5);
     expect(overview.json.derived.current.cac).toBe(100);
   });

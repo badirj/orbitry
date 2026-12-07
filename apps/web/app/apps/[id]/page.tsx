@@ -46,7 +46,8 @@ interface Campaign {
 const KPIS: { key: string; label: string; f: (v?: number) => string }[] = [
   { key: 'revenue', label: 'Revenue', f: fmt.usd },
   { key: 'spend', label: 'Ad spend', f: fmt.usd },
-  { key: 'installs', label: 'Installs', f: fmt.num },
+  { key: 'installs', label: 'Store installs', f: fmt.num },
+  { key: 'ad_installs', label: 'Ad-reported installs', f: fmt.num },
   { key: 'trials_started', label: 'Trials started', f: fmt.num },
   { key: 'trial_conversions', label: 'Trial conversions', f: fmt.num },
   { key: 'new_subscriptions', label: 'New subscriptions', f: fmt.num },

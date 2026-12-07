@@ -28,7 +28,12 @@ export const METRICS = {
   spend: def('spend', 'flow', 'usd', 'Ad spend'),
   impressions: def('impressions', 'flow', 'count', 'Ad impressions'),
   clicks: def('clicks', 'flow', 'count', 'Ad clicks / taps'),
-  installs: def('installs', 'flow', 'count', 'App installs / first-time downloads'),
+  // Three install counts that must never be added together:
+  installs: def('installs', 'flow', 'count', 'First-time installs reported by the stores (the total)'),
+  ad_installs: def('ad_installs', 'flow', 'count', 'Installs an ad network attributes to its own campaigns (self-reported)'),
+  attributed_installs: def('attributed_installs', 'flow', 'count', 'Installs attributed by an MMP, per media source'),
+  redownloads: def('redownloads', 'flow', 'count', 'Store re-downloads by existing users'),
+  uninstalls: def('uninstalls', 'flow', 'count', 'Uninstalls reported by the store'),
   product_page_views: def('product_page_views', 'flow', 'count', 'Store product page views'),
 
   // Monetization (RevenueCat, Adapty, stores)

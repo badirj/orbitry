@@ -206,6 +206,9 @@ export function metricsService(ctx: CoreContext) {
       const names = [
         'spend',
         'installs',
+        'ad_installs',
+        'attributed_installs',
+        'uninstalls',
         'trials_started',
         'trial_conversions',
         'new_subscriptions',

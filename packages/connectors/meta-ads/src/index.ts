@@ -102,7 +102,7 @@ export function mapInsights(rows: InsightRow[], rate: number, installTypes: stri
     out.push({ ...dims, metric: 'spend', value: Math.round(num(r.spend) * rate * 100) / 100 });
     out.push({ ...dims, metric: 'impressions', value: num(r.impressions) });
     out.push({ ...dims, metric: 'clicks', value: num(r.clicks) });
-    out.push({ ...dims, metric: 'installs', value: installs });
+    out.push({ ...dims, metric: 'ad_installs', value: installs });
   }
   return out;
 }

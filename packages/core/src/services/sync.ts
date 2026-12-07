@@ -115,7 +115,10 @@ export function syncService(ctx: CoreContext) {
         );
       const results: { connectionId: string; ok: boolean; error?: string }[] = [];
       for (const row of due) {
-        if (!ctx.registry.get(row.provider)?.sync || !row.appId) continue;
+        const connector = ctx.registry.get(row.provider);
+        if (!connector?.sync || !row.appId) continue;
+        const min = connector.minSyncIntervalMinutes ?? 0;
+        if (row.lastSyncedAt && Date.now() - row.lastSyncedAt.getTime() < min * 60_000) continue;
         try {
           await syncRow({ type: 'system', workspaceId: row.workspaceId }, row);
           results.push({ connectionId: row.id, ok: true });
