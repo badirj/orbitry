@@ -13,6 +13,7 @@
     "@orbitry/connector-meta-ads": "*",
     "@orbitry/connector-google-ads": "*",
     "@orbitry/connector-apple-ads": "*",
-    "@orbitry/connector-app-store-connect": "*"
+    "@orbitry/connector-app-store-connect": "*",
+    "@orbitry/connector-google-play": "*"
   }
 }
