@@ -265,7 +265,18 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
           <label key={name}>
             {name}
             {!required.has(name) && <span className="muted"> (optional)</span>}
-            <input name={`cred.${name}`} type="password" autoComplete="off" required={required.has(name)} placeholder={f.description} />
+            {/key$|json$/i.test(name) && !/^api/i.test(name) ? (
+              <textarea
+                name={`cred.${name}`}
+                rows={4}
+                spellCheck={false}
+                autoComplete="off"
+                required={required.has(name)}
+                placeholder={f.description}
+              />
+            ) : (
+              <input name={`cred.${name}`} type="password" autoComplete="off" required={required.has(name)} placeholder={f.description} />
+            )}
           </label>
         ))}
         {configFields.map(([name, f]) =>

@@ -1,0 +1,22 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { setup } from './helpers';
+
+let t: Awaited<ReturnType<typeof setup>>;
+afterEach(async () => t?.close());
+
+describe('connector catalogue', () => {
+  it('ships every connector with a usable form schema', async () => {
+    t = await setup();
+    await t.req('POST', '/v1/auth/signup', { email: 'a@b.co', password: '12345678' });
+    const res = await t.req('GET', '/v1/connectors');
+    expect(res.json.data.map((c: any) => c.id).sort()).toEqual(
+      ['app-store-connect', 'apple-ads', 'appsflyer', 'google-ads', 'google-play', 'meta-ads', 'revenuecat', 'tiktok-ads'].sort(),
+    );
+    for (const c of res.json.data) {
+      expect(c.credentialsSchema.type).toBe('object');
+      expect(Object.keys(c.credentialsSchema.properties ?? {}).length).toBeGreaterThan(0);
+      expect(c.supportsSync || c.supportsWebhooks).toBe(true);
+    }
+  });
+
+});

@@ -10,6 +10,8 @@ describe('signJwt', () => {
     ] as const) {
       const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
       const jwt = signJwt({ alg, privateKey: pem.replace(/\n/g, '\\n'), payload: { iss: 'x' }, header: { kid: 'k1' } });
+      // A key pasted into a single-line input loses its newlines entirely.
+      expect(() => signJwt({ alg, privateKey: pem.replace(/\n/g, ''), payload: {} })).not.toThrow();
       const [h, p, sig] = jwt.split('.');
       expect(JSON.parse(Buffer.from(h!, 'base64url').toString())).toEqual({ alg, typ: 'JWT', kid: 'k1' });
       expect(JSON.parse(Buffer.from(p!, 'base64url').toString())).toEqual({ iss: 'x' });

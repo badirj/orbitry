@@ -26,12 +26,12 @@ export function signJwt(opts: {
 
 /** Keys pasted into a form often lose their newlines or arrive with literal "\n". */
 export function normalizePem(pem: string): string {
-  let s = pem.trim().replace(/\\n/g, '\n');
-  if (!s.includes('\n')) {
-    const m = s.match(/^(-----BEGIN [A-Z ]+-----)(.+)(-----END [A-Z ]+-----)$/);
-    if (m) s = `${m[1]}\n${m[2]!.replace(/\s+/g, '\n')}\n${m[3]}`;
-  }
-  return s;
+  const s = pem.trim().replace(/\\n/g, '\n');
+  const m = s.match(/^(-----BEGIN [A-Z ]+-----)([\s\S]+?)(-----END [A-Z ]+-----)$/);
+  if (!m) return s;
+  // Re-wrap the base64 body at 64 characters: pasting into a one-line field drops the newlines.
+  const body = m[2]!.replace(/\s+/g, '');
+  return `${m[1]}\n${body.match(/.{1,64}/g)!.join('\n')}\n${m[3]}\n`;
 }
 
 /** Minimal RFC 4180 parser (quotes, escaped quotes, CRLF). Returns objects keyed by header. */

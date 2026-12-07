@@ -4,7 +4,7 @@
 
 Orbitry puts your whole app lifecycle in one place (store metrics, subscription revenue, ad spend, campaigns and short-form video) and exposes it to AI agents through MCP and scoped API keys. Self-host it with your own platform credentials, or use the hosted version (coming later).
 
-> Status: **early (Phase 0)**. The skeleton works end to end: auth, workspaces, apps, encrypted connections, RevenueCat (webhooks + sync), Meta Ads (daily campaign spend, installs, budgets), unified daily metrics with ROAS/CAC, an audit log, API keys, and an MCP server. Google Ads, Apple Ads, the stores and content publishing are next. See the [roadmap](docs/PLAN.md#8-yol-haritası).
+> Status: **early (Phase 1)**. Auth, workspaces, apps, encrypted connections, eight connectors (stores, ad networks, RevenueCat, AppsFlyer), unified daily metrics with ROAS/CAC, campaign performance, an audit log, scoped API keys and an MCP server. Campaign writes with approval gates and content publishing come next. See the [roadmap](docs/PLAN.md#8-yol-haritası).
 
 ## Why
 
@@ -87,12 +87,22 @@ packages/
 
 ## Connectors
 
-| Connector | Data | Setup |
+| Connector | Data | Credentials |
 |---|---|---|
-| **RevenueCat** | trials, conversions, subscriptions, refunds, revenue (webhooks); MRR, active subs (sync) | Secret API key + project id. Point a RevenueCat webhook at the URL shown in the dashboard and set its Authorization header to your webhook secret. |
-| **Meta Ads** | daily spend, impressions, clicks, installs per campaign and country; campaign status and budgets | A long-lived token with `ads_read` (a System User token from Business Settings) and the ad account id. Managing your own ad account needs no App Review. Non-USD accounts need `fxRateToUsd`. |
+| **App Store Connect** | first-time downloads (`installs`) and redownloads per country, daily | API key (Sales and Reports role): issuer id, key id, .p8; vendor number and the app's Apple ID |
+| **Google Play** | installs and uninstalls per country, daily | Service account JSON invited in Play Console with bulk report access; the `pubsite_prod_rev_…` bucket and package name |
+| **RevenueCat** | trials, conversions, subscriptions, refunds, revenue (webhooks); MRR, active subs (sync) | Secret API key + project id; webhook pointed at the URL in the dashboard |
+| **Meta Ads** | spend, impressions, clicks, `ad_installs` per campaign and country; campaign status and budgets | Token with `ads_read` (System User) + ad account id. No App Review for your own account |
+| **Google Ads** | cost, impressions, clicks, `ad_installs` (DOWNLOAD conversions) per campaign; status and budgets | OAuth client id/secret + refresh token (adwords scope), customer id, optional manager id. No developer token since Sep 2026 |
+| **Apple Ads** *(beta)* | spend, impressions, taps, `ad_installs` per campaign (iOS); status and budgets | Apple Ads API client id, team id, key id, EC private key; ad account id. Uses the Platform API v1 (v5 sunsets 26 Jan 2027) |
+| **TikTok Ads** | spend, impressions, clicks, `ad_installs` per campaign; status and budgets | Business API access token + advertiser id |
+| **AppsFlyer** | `attributed_installs` per media source and campaign | API token V2 (Pull API enabled) + app id |
 
-Meta notes: dates follow the ad account's time zone; the last 7 days are re-pulled on every sync because Meta keeps attributing installs; the first sync backfills 30 days.
+**Three install numbers, never added together:** `installs` come from the stores and are the total; `ad_installs` are what each ad network claims for its own campaigns; `attributed_installs` are the MMP's view per media source. Store totals and network claims usually disagree, which is the point of seeing them side by side.
+
+Money is stored in USD. Ad accounts billed in another currency need `fxRateToUsd` in the connection config (Orbitry refuses to guess a rate). Ad networks re-pull the last 7 days on every sync because they keep attributing installs; first syncs backfill 30 days. Report-file sources (App Store, Play, AppsFlyer) sync a few times a day at most.
+
+Verified only against recorded/fake API responses so far: Apple Ads (beta), TikTok's install metric name (configurable via `installMetric`), and Google Play column names. Please open an issue with a redacted sample if numbers look off.
 
 ## Writing a connector
 
