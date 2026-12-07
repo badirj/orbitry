@@ -156,6 +156,19 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.post('/metrics/query', async (c) => c.json({ data: await core.metrics.query(c.get('actor'), await c.req.json()) }));
   api.get('/metrics/catalog', (c) => c.json({ data: core.metrics.catalog() }));
 
+  // Campaigns
+  api.get('/campaigns', async (c) => {
+    const q = c.req.query();
+    return c.json(
+      await core.campaigns.list(c.get('actor'), {
+        appId: q.appId,
+        provider: q.provider,
+        status: list(q.status) as never,
+        days: q.days ? Number(q.days) : undefined,
+      }),
+    );
+  });
+
   // Connectors & connections
   api.get('/connectors', (c) => c.json({ data: core.connections.catalog() }));
   api.get('/connections', async (c) => c.json({ data: await core.connections.list(c.get('actor')) }));

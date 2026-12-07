@@ -4,7 +4,7 @@
 
 Orbitry puts your whole app lifecycle in one place (store metrics, subscription revenue, ad spend, campaigns and short-form video) and exposes it to AI agents through MCP and scoped API keys. Self-host it with your own platform credentials, or use the hosted version (coming later).
 
-> Status: **early (Phase 0)**. The skeleton works end to end: auth, workspaces, apps, encrypted connections, RevenueCat (webhooks + sync), unified daily metrics, a KPI overview, an audit log, API keys, and an MCP server. Ad networks, stores and content publishing are next. See the [roadmap](docs/PLAN.md#8-yol-haritası).
+> Status: **early (Phase 0)**. The skeleton works end to end: auth, workspaces, apps, encrypted connections, RevenueCat (webhooks + sync), Meta Ads (daily campaign spend, installs, budgets), unified daily metrics with ROAS/CAC, an audit log, API keys, and an MCP server. Google Ads, Apple Ads, the stores and content publishing are next. See the [roadmap](docs/PLAN.md#8-yol-haritası).
 
 ## Why
 
@@ -45,6 +45,7 @@ Any MCP client that speaks Streamable HTTP works. A key only sees the tools its 
 | `whoami` | any |
 | `list_apps` | `apps:read` |
 | `get_app_overview`, `query_metrics`, `list_metrics` | `metrics:read` |
+| `list_campaigns` | `campaigns:read` |
 | `list_connections`, `list_connectors` | `connections:read` |
 | `sync_connection` | `sync:run` |
 
@@ -61,6 +62,7 @@ GET  /v1/apps                     POST /v1/apps
 GET  /v1/apps/:id/overview?days=7
 GET  /v1/metrics?metrics=revenue,trials_started&from=2026-11-01&to=2026-11-30&groupBy=date,platform
 POST /v1/metrics/query
+GET  /v1/campaigns?appId=...&days=7&status=active
 GET  /v1/connectors               GET/POST /v1/connections
 POST /v1/connections/:id/sync
 GET  /v1/audit-log
@@ -82,6 +84,15 @@ packages/
   registry/       connectors bundled with this repo
   connectors/     one package per platform (MIT)
 ```
+
+## Connectors
+
+| Connector | Data | Setup |
+|---|---|---|
+| **RevenueCat** | trials, conversions, subscriptions, refunds, revenue (webhooks); MRR, active subs (sync) | Secret API key + project id. Point a RevenueCat webhook at the URL shown in the dashboard and set its Authorization header to your webhook secret. |
+| **Meta Ads** | daily spend, impressions, clicks, installs per campaign and country; campaign status and budgets | A long-lived token with `ads_read` (a System User token from Business Settings) and the ad account id. Managing your own ad account needs no App Review. Non-USD accounts need `fxRateToUsd`. |
+
+Meta notes: dates follow the ad account's time zone; the last 7 days are re-pulled on every sync because Meta keeps attributing installs; the first sync backfills 30 days.
 
 ## Writing a connector
 

@@ -1,4 +1,5 @@
 import type { AnyConnector } from '@orbitry/connector-sdk';
+import { metaAds } from '@orbitry/connector-meta-ads';
 import { revenuecat } from '@orbitry/connector-revenuecat';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
@@ -13,6 +14,9 @@ export function createRegistry(connectors: AnyConnector[]): ConnectorRegistry {
 }
 
 /** Connectors shipped in this repository. Add new ones here. */
-export const builtinConnectors: AnyConnector[] = [revenuecat as unknown as AnyConnector];
+export const builtinConnectors: AnyConnector[] = [
+  revenuecat as unknown as AnyConnector,
+  metaAds as unknown as AnyConnector,
+];
 
 export const defaultRegistry = createRegistry(builtinConnectors);

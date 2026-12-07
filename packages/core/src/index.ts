@@ -7,6 +7,7 @@ import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
 import { auditService } from './services/audit';
 import { authService } from './services/auth';
+import { campaignsService } from './services/campaigns';
 import { connectionsService } from './services/connections';
 import { metricsService } from './services/metrics';
 import { syncService } from './services/sync';
@@ -48,6 +49,7 @@ export function createCore(opts: CoreOptions) {
     apiKeys: apiKeysService(ctx),
     connections: connectionsService(ctx),
     metrics: metricsService(ctx),
+    campaigns: campaignsService(ctx),
     sync: syncService(ctx),
     webhooks: webhooksService(ctx),
     audit: auditService(ctx),

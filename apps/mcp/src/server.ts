@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const SERVER_INFO = { name: 'orbitry', version: '0.1.0' } as const;
 
 const INSTRUCTIONS = `Orbitry is the growth control plane for the user's mobile apps.
-Start with list_apps, then get_app_overview for a quick KPI read (revenue, trials, spend, ROAS, MRR).
+Start with list_apps, then get_app_overview for a quick KPI read (revenue, trials, spend, ROAS, MRR), and list_campaigns to see which ad campaigns drive spend and installs.
 Use query_metrics for anything deeper; call list_metrics to see metric names and whether each is a daily flow or a snapshot gauge.
 Dates are UTC days (YYYY-MM-DD). Money is in USD. Numbers come from connected sources (list_connections); if a metric is missing, the source for it is probably not connected yet.`;
 
@@ -129,6 +129,25 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
           filters: { platform: a.platform, country: a.country, source: a.source },
         });
       }),
+    );
+  }
+
+  if (can('campaigns:read')) {
+    server.registerTool(
+      'list_campaigns',
+      {
+        title: 'List ad campaigns',
+        description:
+          'Ad campaigns across connected networks with status, budget (USD) and performance over the last N days: spend, impressions, clicks, installs, CPI, CTR, CPM. Sorted by spend. Combine with get_app_overview (revenue) to judge ROAS.',
+        inputSchema: {
+          appId: z.string().optional(),
+          provider: z.string().optional().describe('e.g. meta-ads'),
+          status: z.array(z.enum(['active', 'paused', 'archived', 'deleted', 'other'])).optional(),
+          days: z.number().int().min(1).max(365).default(7),
+        },
+        annotations: readOnly,
+      },
+      run(async (a) => core.campaigns.list(actor, a)),
     );
   }
 

@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-meta-ads",
+  "version": "0.1.0",
+  "description": "Meta Ads (Facebook / Instagram) connector for Orbitry: daily campaign spend, installs and campaign metadata.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

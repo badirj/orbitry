@@ -33,8 +33,25 @@ export interface SyncContext<C, K> {
   signal?: AbortSignal;
 }
 
+/** Campaign metadata so metrics keyed by campaignId can be shown with names and budgets. */
+export interface CampaignRecord {
+  externalId: string;
+  name: string;
+  /** Normalized: active, paused, archived, deleted, other */
+  status: 'active' | 'paused' | 'archived' | 'deleted' | 'other';
+  /** The platform's own status string, e.g. Meta effective_status */
+  rawStatus?: string;
+  objective?: string;
+  /** USD per day, when the campaign has a daily budget */
+  dailyBudget?: number | null;
+  /** USD, when the campaign has a lifetime budget */
+  lifetimeBudget?: number | null;
+  updatedAt?: Date | null;
+}
+
 export interface SyncResult {
   metrics: MetricPoint[];
+  campaigns?: CampaignRecord[];
 }
 
 export interface WebhookRequest {
@@ -69,6 +86,10 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   credentialsSchema: CS;
   /** Non-secret settings. */
   configSchema: KS;
+  /** Days re-pulled on every scheduled sync (platforms revise recent days, e.g. attribution). Default 3. */
+  lookbackDays?: number;
+  /** Days pulled on the first sync of a new connection. Default: lookbackDays. */
+  backfillDays?: number;
   /** Does the connection need to be attached to a single app? */
   scope: 'app' | 'workspace';
   /** Validate credentials against the platform. Throw with a readable message on failure. */

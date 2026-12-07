@@ -27,7 +27,20 @@ interface Connector {
   docsUrl: string | null;
   scope: 'app' | 'workspace';
   supportsSync: boolean;
-  credentialsSchema: { properties?: Record<string, { description?: string }>; required?: string[] };
+  credentialsSchema: JsonSchema;
+  configSchema: JsonSchema;
+}
+interface JsonSchema {
+  properties?: Record<string, { type?: string; description?: string; default?: unknown; items?: { type?: string } }>;
+  required?: string[];
+}
+interface Campaign {
+  id: string;
+  provider: string;
+  name: string;
+  status: string;
+  dailyBudget: number | null;
+  performance: { spend: number; impressions: number; clicks: number; installs: number; cpi: number | null; ctr: number | null };
 }
 
 const KPIS: { key: string; label: string; f: (v?: number) => string }[] = [
@@ -53,6 +66,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [ov, setOv] = useState<Overview | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [connectors, setConnectors] = useState<Connector[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const loadConnections = () =>
@@ -63,8 +77,11 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
     api<{ data: Connector[] }>('/connectors').then((r) => setConnectors(r.data));
     loadConnections().catch(() => {});
   }, [id]);
+  const loadCampaigns = () =>
+    api<{ data: Campaign[] }>(`/campaigns?appId=${id}&days=${days}`).then((r) => setCampaigns(r.data));
   useEffect(() => {
     api<Overview>(`/apps/${id}/overview?days=${days}`).then(setOv).catch((e) => setError(e.message));
+    loadCampaigns().catch(() => {});
   }, [id, days]);
 
   async function sync(c: Connection) {
@@ -76,6 +93,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
     }
     await loadConnections();
     setOv(await api<Overview>(`/apps/${id}/overview?days=${days}`));
+    await loadCampaigns().catch(() => {});
   }
 
   return (
@@ -117,6 +135,44 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
         </div>
       </div>
 
+      {campaigns.length > 0 && (
+        <>
+          <h2>Campaigns</h2>
+          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th>Status</th>
+                  <th className="n">Daily budget</th>
+                  <th className="n">Spend</th>
+                  <th className="n">Installs</th>
+                  <th className="n">CPI</th>
+                  <th className="n">CTR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {campaigns.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      {c.name} <span className="muted">· {c.provider}</span>
+                    </td>
+                    <td>
+                      <span className={`badge ${c.status === 'active' ? 'active' : ''}`}>{c.status}</span>
+                    </td>
+                    <td className="n">{fmt.usd(c.dailyBudget)}</td>
+                    <td className="n">{fmt.usd(c.performance.spend)}</td>
+                    <td className="n">{fmt.num(c.performance.installs)}</td>
+                    <td className="n">{c.performance.cpi === null ? '–' : `${c.performance.cpi.toFixed(2)}`}</td>
+                    <td className="n">{fmt.pct(c.performance.ctr)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
       <h2>Connections</h2>
       <div className="list">
         {connections.length === 0 && <p className="muted">Nothing connected yet.</p>}
@@ -154,16 +210,30 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
   if (!connector) return null;
   const fields = Object.entries(connector.credentialsSchema.properties ?? {});
   const required = new Set(connector.credentialsSchema.required ?? []);
+  const configFields = Object.entries(connector.configSchema.properties ?? {});
+  const configRequired = new Set(connector.configSchema.required ?? []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget;
-    const values = Object.fromEntries(
-      [...new FormData(formEl).entries()].filter(([, v]) => v !== '').map(([k, v]) => [k, String(v)]),
-    );
+    const fd = new FormData(formEl);
+    const credentials: Record<string, string> = {};
+    const config: Record<string, unknown> = {};
+    for (const [name] of fields) {
+      const v = String(fd.get(`cred.${name}`) ?? '');
+      if (v) credentials[name] = v;
+    }
+    for (const [name, f] of configFields) {
+      const v = fd.get(`cfg.${name}`);
+      if (f.type === 'boolean') config[name] = v === 'on';
+      else if (v === null || v === '') continue;
+      else if (f.type === 'number' || f.type === 'integer') config[name] = Number(v);
+      else if (f.type === 'array') config[name] = String(v).split(',').map((x) => x.trim()).filter(Boolean);
+      else config[name] = String(v);
+    }
     setBusy(true);
     try {
-      await api('/connections', { method: 'POST', body: { provider: connector!.id, appId, credentials: values } });
+      await api('/connections', { method: 'POST', body: { provider: connector!.id, appId, credentials, config } });
       formEl.reset();
       setError(null);
       onAdded();
@@ -194,9 +264,29 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
           <label key={name}>
             {name}
             {!required.has(name) && <span className="muted"> (optional)</span>}
-            <input name={name} type="password" autoComplete="off" required={required.has(name)} placeholder={f.description} />
+            <input name={`cred.${name}`} type="password" autoComplete="off" required={required.has(name)} placeholder={f.description} />
           </label>
         ))}
+        {configFields.map(([name, f]) =>
+          f.type === 'boolean' ? (
+            <label key={name} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <input name={`cfg.${name}`} type="checkbox" defaultChecked={f.default === true} /> {f.description ?? name}
+            </label>
+          ) : (
+            <label key={name}>
+              {name}
+              {!configRequired.has(name) && <span className="muted"> (optional)</span>}
+              <input
+                name={`cfg.${name}`}
+                type={f.type === 'number' ? 'number' : 'text'}
+                step="any"
+                required={configRequired.has(name)}
+                placeholder={f.description}
+                defaultValue={Array.isArray(f.default) ? f.default.join(', ') : typeof f.default === 'string' ? f.default : undefined}
+              />
+            </label>
+          ),
+        )}
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Checking…' : 'Connect'}</button>
       </form>

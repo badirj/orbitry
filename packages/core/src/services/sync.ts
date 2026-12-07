@@ -1,4 +1,4 @@
-import { utcDay, type DateRange } from '@orbitry/connector-sdk';
+import { utcDay, type CampaignRecord, type DateRange } from '@orbitry/connector-sdk';
 import { tables } from '@orbitry/db';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { requireScope, type Actor } from '../actor';
@@ -6,7 +6,9 @@ import type { CoreContext } from '../context';
 import { AppError, badRequest } from '../errors';
 import { auditService } from './audit';
 import { connectionsService } from './connections';
+import { newId } from '../ids';
 import { addDays, writeMetricPoints } from './metrics';
+import { sql } from 'drizzle-orm';
 
 type ConnectionRow = typeof tables.connections.$inferSelect;
 
@@ -15,13 +17,53 @@ export function syncService(ctx: CoreContext) {
   const audit = auditService(ctx);
   const connections = connectionsService(ctx);
 
+  async function upsertCampaigns(row: ConnectionRow, provider: string, list: CampaignRecord[]) {
+    const c = tables.campaigns;
+    for (let i = 0; i < list.length; i += 500) {
+      await db
+        .insert(c)
+        .values(
+          list.slice(i, i + 500).map((x) => ({
+            id: newId('cmp'),
+            workspaceId: row.workspaceId,
+            appId: row.appId!,
+            connectionId: row.id,
+            provider,
+            externalId: x.externalId,
+            name: x.name,
+            status: x.status,
+            rawStatus: x.rawStatus ?? null,
+            objective: x.objective ?? null,
+            dailyBudget: x.dailyBudget ?? null,
+            lifetimeBudget: x.lifetimeBudget ?? null,
+            platformUpdatedAt: x.updatedAt ?? null,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [c.connectionId, c.externalId],
+          set: {
+            name: sql`excluded.name`,
+            status: sql`excluded.status`,
+            rawStatus: sql`excluded.raw_status`,
+            objective: sql`excluded.objective`,
+            dailyBudget: sql`excluded.daily_budget`,
+            lifetimeBudget: sql`excluded.lifetime_budget`,
+            platformUpdatedAt: sql`excluded.platform_updated_at`,
+            syncedAt: sql`now()`,
+          },
+        });
+    }
+  }
+
   async function syncRow(actor: Actor, row: ConnectionRow, range?: DateRange) {
     const connector = connections.connectorOf(row.provider);
     if (!connector.sync) throw badRequest(`${connector.name} does not support pulling data; it uses webhooks`);
     if (!row.appId) throw badRequest('Workspace-level sync is not supported yet');
 
     const to = range?.to ?? utcDay(Date.now());
-    const from = range?.from ?? addDays(to, -2);
+    const lookback = connector.lookbackDays ?? 3;
+    const days = row.lastSyncedAt ? lookback : (connector.backfillDays ?? lookback);
+    const from = range?.from ?? addDays(to, -(days - 1));
     const startedAt = Date.now();
     try {
       const credentials = connector.credentialsSchema.parse(ctx.box.decryptJson(row.credentialsEnc));
@@ -34,6 +76,7 @@ export function syncService(ctx: CoreContext) {
         logger: ctx.logger,
       });
       const written = await writeMetricPoints(db, row.workspaceId, row.appId, connector.id, result.metrics);
+      if (result.campaigns?.length) await upsertCampaigns(row, connector.id, result.campaigns);
       await db
         .update(tables.connections)
         .set({ status: 'active', lastSyncedAt: new Date(), lastError: null })

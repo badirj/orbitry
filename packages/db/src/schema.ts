@@ -154,6 +154,37 @@ export const dailyMetrics = pgTable(
   ],
 );
 
+/** Campaign metadata pulled from ad networks. Performance lives in daily_metrics (campaign_id = external_id). */
+export const campaigns = pgTable(
+  'campaigns',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => connections.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    externalId: text('external_id').notNull(),
+    name: text('name').notNull(),
+    status: text('status').notNull(),
+    rawStatus: text('raw_status'),
+    objective: text('objective'),
+    dailyBudget: doublePrecision('daily_budget'),
+    lifetimeBudget: doublePrecision('lifetime_budget'),
+    platformUpdatedAt: timestamp('platform_updated_at', { withTimezone: true }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('campaigns_uniq').on(t.connectionId, t.externalId),
+    index('campaigns_app_idx').on(t.workspaceId, t.appId),
+  ],
+);
+
 /** Raw inbound events (webhooks). The unique index makes redeliveries no-ops. */
 export const rawEvents = pgTable(
   'raw_events',
