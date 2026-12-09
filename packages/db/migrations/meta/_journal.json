@@ -15,6 +15,13 @@
       "when": 1796678457774,
       "tag": "0001_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796840173731,
+      "tag": "0002_invites",
+      "breakpoints": true
     }
   ]
 }

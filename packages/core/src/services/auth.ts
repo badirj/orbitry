@@ -38,6 +38,8 @@ export function authService(ctx: CoreContext) {
   }
 
   return {
+    createSession,
+
     async signup(raw: unknown) {
       const input = signupInput.parse(raw);
       const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(tables.users);

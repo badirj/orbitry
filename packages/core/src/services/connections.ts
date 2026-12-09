@@ -18,6 +18,14 @@ export const connectionInput = z.object({
   test: z.boolean().default(true),
 });
 
+export const connectionPatch = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  status: z.enum(['active', 'paused']).optional(),
+  credentials: z.record(z.string(), z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  test: z.boolean().default(true),
+});
+
 type ConnectionRow = typeof tables.connections.$inferSelect;
 
 export function connectorInfo(c: AnyConnector) {
@@ -132,6 +140,50 @@ export function connectionsService(ctx: CoreContext) {
         .returning();
       await audit.record(actor, 'connection.created', { type: 'connection', id: row!.id }, { provider: connector.id });
       return present(row!);
+    },
+
+    /**
+     * Rotate credentials (merged into the stored ones), change config, rename, pause or resume.
+     * New credentials are validated against the platform unless `test` is false.
+     */
+    async update(actor: Actor, id: string, raw: unknown) {
+      requireScope(actor, 'connections:write');
+      const input = connectionPatch.parse(raw);
+      const row = await getRow(actor, id);
+      const connector = connectorOf(row.provider);
+      const set: Partial<ConnectionRow> = {};
+      if (input.name) set.name = input.name;
+      if (input.status) set.status = input.status;
+
+      const credsChanged = input.credentials !== undefined;
+      const configChanged = input.config !== undefined;
+      if (credsChanged || configChanged) {
+        const merged = { ...(ctx.box.decryptJson(row.credentialsEnc) as object), ...(input.credentials ?? {}) };
+        const credentials = connector.credentialsSchema.safeParse(merged);
+        if (!credentials.success) throw badRequest('Invalid credentials', z.treeifyError(credentials.error));
+        const config = connector.configSchema.safeParse({ ...row.config, ...(input.config ?? {}) });
+        if (!config.success) throw badRequest('Invalid config', z.treeifyError(config.error));
+        if (input.test && connector.testConnection) {
+          try {
+            await connector.testConnection({ credentials: credentials.data, config: config.data, fetch: ctx.fetch, logger: ctx.logger });
+          } catch (err) {
+            throw new AppError('upstream_error', `Could not connect to ${connector.name}: ${(err as Error).message}`);
+          }
+        }
+        set.credentialsEnc = ctx.box.encryptJson(credentials.data);
+        set.config = config.data as Record<string, unknown>;
+        // Fresh credentials clear the previous failure.
+        if (!input.status && row.status === 'error') set.status = 'active';
+        set.lastError = null;
+      }
+      const [updated] = await db.update(tables.connections).set(set).where(eq(tables.connections.id, row.id)).returning();
+      await audit.record(actor, 'connection.updated', { type: 'connection', id }, {
+        name: input.name,
+        status: input.status,
+        credentialsRotated: credsChanged,
+        configKeys: input.config ? Object.keys(input.config) : undefined,
+      });
+      return present(updated!);
     },
 
     async remove(actor: Actor, id: string) {

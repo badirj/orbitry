@@ -19,6 +19,7 @@ export async function setup(opts: { fetch?: typeof fetch } = {}) {
     const res = await app.request(path, {
       method,
       headers: {
+        'x-orbitry-client': 'test',
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(cookie ? { cookie } : {}),
         ...headers,

@@ -2,10 +2,35 @@ import { AppError, hasScope, type Actor, type Core, type SessionInfo } from '@or
 import { handleMcpRequest } from '@orbitry/mcp';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
 import { z, ZodError } from 'zod';
 
 export const SESSION_COOKIE = 'orb_session';
+/**
+ * Cookie-authenticated writes must carry this header. Browsers cannot add custom headers to
+ * cross-site requests without a CORS preflight, which the API does not grant: a CSRF guard on
+ * top of SameSite=Lax. API-key requests (Authorization header) are not affected.
+ */
+export const CLIENT_HEADER = 'x-orbitry-client';
+const MAX_BODY = 1024 * 1024;
+
+/** Fixed-window limiter for login attempts, per email and per client IP. */
+function createLimiter(max: number, windowMs: number) {
+  const hits = new Map<string, { n: number; reset: number }>();
+  return (key: string) => {
+    const now = Date.now();
+    if (hits.size > 10_000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
+    const h = hits.get(key);
+    if (!h || h.reset < now) {
+      hits.set(key, { n: 1, reset: now + windowMs });
+      return true;
+    }
+    h.n++;
+    return h.n <= max;
+  };
+}
 
 type Vars = { actor: Actor; session: SessionInfo | null };
 type Env = { Variables: Vars };
@@ -38,6 +63,28 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.json({ error: { code: 'internal', message: 'Internal server error' } }, 500);
   });
 
+  app.use('*', secureHeaders({ crossOriginResourcePolicy: 'same-site' }));
+  app.use(
+    '*',
+    bodyLimit({
+      maxSize: MAX_BODY,
+      onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is larger than 1 MB' } }, 413),
+    }),
+  );
+  // CSRF guard for cookie sessions (see CLIENT_HEADER).
+  app.use('/v1/*', async (c, next) => {
+    const safe = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS';
+    if (!safe && !bearer(c) && !c.req.header(CLIENT_HEADER)) {
+      return c.json({ error: { code: 'forbidden', message: `Missing ${CLIENT_HEADER} header` } }, 403);
+    }
+    return next();
+  });
+  const loginLimiter = createLimiter(10, 15 * 60_000);
+  const clientIp = (c: Context) =>
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
+    (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress ??
+    'unknown';
+
   if (opts.corsOrigins?.length) {
     app.use('/v1/*', cors({ origin: opts.corsOrigins, credentials: true }));
   }
@@ -61,9 +108,24 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   });
 
   app.post('/v1/auth/login', async (c) => {
-    const res = await core.auth.login(await c.req.json());
+    const body = (await c.req.json()) as { email?: unknown };
+    const email = typeof body.email === 'string' ? body.email.toLowerCase() : '';
+    if (!loginLimiter(`ip:${clientIp(c)}`) || !loginLimiter(`email:${email}`)) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many sign-in attempts. Try again in 15 minutes.' } }, 429);
+    }
+    const res = await core.auth.login(body);
     setSession(c, res.token, res.expiresAt);
     return c.json({ userId: res.userId });
+  });
+
+  app.post('/v1/auth/accept-invite', async (c) => {
+    if (!loginLimiter(`ip:${clientIp(c)}`)) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many attempts. Try again later.' } }, 429);
+    }
+    const res = await core.members.accept(await c.req.json());
+    const session = await core.auth.createSession(res.userId);
+    setSession(c, session.token, session.expiresAt);
+    return c.json(res);
   });
 
   app.post('/v1/auth/logout', async (c) => {
@@ -174,6 +236,9 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/connections', async (c) => c.json({ data: await core.connections.list(c.get('actor')) }));
   api.post('/connections', async (c) => c.json(await core.connections.create(c.get('actor'), await c.req.json()), 201));
   api.get('/connections/:id', async (c) => c.json(await core.connections.get(c.get('actor'), c.req.param('id'))));
+  api.patch('/connections/:id', async (c) =>
+    c.json(await core.connections.update(c.get('actor'), c.req.param('id'), await c.req.json())),
+  );
   api.delete('/connections/:id', async (c) => {
     await core.connections.remove(c.get('actor'), c.req.param('id'));
     return c.body(null, 204);
@@ -189,6 +254,22 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.post('/api-keys', async (c) => c.json(await core.apiKeys.create(c.get('actor'), await c.req.json()), 201));
   api.delete('/api-keys/:id', async (c) => {
     await core.apiKeys.revoke(c.get('actor'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+
+  // Members & invites (dashboard users only)
+  api.get('/members', async (c) => c.json(await core.members.list(c.get('actor'))));
+  api.post('/invites', async (c) => c.json(await core.members.invite(c.get('actor'), await c.req.json()), 201));
+  api.delete('/invites/:id', async (c) => {
+    await core.members.revokeInvite(c.get('actor'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  api.patch('/members/:userId', async (c) => {
+    await core.members.setRole(c.get('actor'), c.req.param('userId'), await c.req.json());
+    return c.body(null, 204);
+  });
+  api.delete('/members/:userId', async (c) => {
+    await core.members.remove(c.get('actor'), c.req.param('userId'));
     return c.body(null, 204);
   });
 

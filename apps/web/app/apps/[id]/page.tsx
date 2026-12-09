@@ -68,6 +68,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [rotating, setRotating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadConnections = () =>
@@ -183,11 +184,34 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
               <strong className="grow">{c.name}</strong>
               <span className={`badge ${c.status}`}>{c.status}</span>
               <span className="muted">synced {fmt.date(c.lastSyncedAt)}</span>
-              {canWrite && connectors.find((x) => x.id === c.provider)?.supportsSync && (
+              {canWrite && connectors.find((x) => x.id === c.provider)?.supportsSync && c.status !== 'paused' && (
                 <button onClick={() => sync(c)}>Sync now</button>
+              )}
+              {canWrite && (
+                <button
+                  onClick={async () => {
+                    await api(`/connections/${c.id}`, { method: 'PATCH', body: { status: c.status === 'paused' ? 'active' : 'paused' } });
+                    await loadConnections();
+                  }}
+                >
+                  {c.status === 'paused' ? 'Resume' : 'Pause'}
+                </button>
+              )}
+              {canWrite && (
+                <button onClick={() => setRotating(rotating === c.id ? null : c.id)}>Update credentials</button>
               )}
             </div>
             {c.lastError && <p className="error">{c.lastError}</p>}
+            {rotating === c.id && (
+              <RotateForm
+                connection={c}
+                connector={connectors.find((x) => x.id === c.provider)}
+                onDone={async () => {
+                  setRotating(null);
+                  await loadConnections();
+                }}
+              />
+            )}
             {c.webhookUrl && (
               <p className="muted" style={{ marginBottom: 0 }}>
                 Webhook URL: <code>{c.webhookUrl}</code>
@@ -303,5 +327,44 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
         <button className="primary" disabled={busy}>{busy ? 'Checking…' : 'Connect'}</button>
       </form>
     </>
+  );
+}
+
+function RotateForm({ connection, connector, onDone }: { connection: Connection; connector?: Connector; onDone: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!connector) return null;
+  const fields = Object.entries(connector.credentialsSchema.properties ?? {});
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const credentials = Object.fromEntries(fields.map(([n]) => [n, String(fd.get(n) ?? '')]).filter(([, v]) => v !== ''));
+    if (!Object.keys(credentials).length) return setError('Fill at least one field');
+    setBusy(true);
+    try {
+      await api(`/connections/${connection.id}`, { method: 'PATCH', body: { credentials } });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="stack" style={{ marginTop: 12 }} onSubmit={submit}>
+      <p className="muted" style={{ margin: 0 }}>Only the fields you fill are replaced. The new values are checked with {connector.name} first.</p>
+      {fields.map(([name, f]) => (
+        <label key={name}>
+          {name}
+          {/key$|json$/i.test(name) && !/^api/i.test(name) ? (
+            <textarea name={name} rows={3} spellCheck={false} placeholder={f.description} />
+          ) : (
+            <input name={name} type="password" autoComplete="off" placeholder={f.description} />
+          )}
+        </label>
+      ))}
+      {error && <p className="error">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? 'Checking…' : 'Save credentials'}</button>
+    </form>
   );
 }
