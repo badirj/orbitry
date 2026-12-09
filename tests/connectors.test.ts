@@ -18,7 +18,8 @@ describe('connector catalogue', () => {
       expect(c.supportsSync || c.supportsWebhooks || c.supportsPublishing).toBe(true);
     }
     const byId = Object.fromEntries(res.json.data.map((c: any) => [c.id, c]));
-    expect(byId['meta-ads'].campaignActions).toEqual(['setStatus', 'setDailyBudget']);
+    expect(byId['meta-ads'].campaignActions).toEqual(['createCampaign', 'setStatus', 'setDailyBudget']);
+    expect(byId['meta-ads'].campaignCreateOptions.required).toEqual(['pageId', 'applicationId']);
     expect(byId['google-play'].supportsReviewReplies).toBe(true);
     expect(byId.instagram.publishMedia).toEqual(['video', 'image']);
     {

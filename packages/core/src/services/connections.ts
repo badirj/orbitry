@@ -40,7 +40,12 @@ export function connectorInfo(c: AnyConnector) {
     supportsWebhooks: Boolean(c.handleWebhook),
     supportsPublishing: Boolean(c.publisher),
     publishMedia: c.publisher?.media ?? [],
-    campaignActions: Object.keys(c.campaignActions ?? {}),
+    campaignActions: Object.entries(c.campaignActions ?? {})
+      .filter(([, v]) => typeof v === 'function')
+      .map(([k]) => k),
+    campaignCreateOptions: c.campaignActions?.createOptionsSchema
+      ? z.toJSONSchema(c.campaignActions.createOptionsSchema, { io: 'input' })
+      : null,
     supportsReviewReplies: Boolean(c.reviewActions),
     credentialsSchema: z.toJSONSchema(c.credentialsSchema, { io: 'input' }),
     configSchema: z.toJSONSchema(c.configSchema, { io: 'input' }),
