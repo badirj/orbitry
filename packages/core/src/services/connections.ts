@@ -38,6 +38,10 @@ export function connectorInfo(c: AnyConnector) {
     scope: c.scope,
     supportsSync: Boolean(c.sync),
     supportsWebhooks: Boolean(c.handleWebhook),
+    supportsPublishing: Boolean(c.publisher),
+    publishMedia: c.publisher?.media ?? [],
+    campaignActions: Object.keys(c.campaignActions ?? {}),
+    supportsReviewReplies: Boolean(c.reviewActions),
     credentialsSchema: z.toJSONSchema(c.credentialsSchema, { io: 'input' }),
     configSchema: z.toJSONSchema(c.configSchema, { io: 'input' }),
   };

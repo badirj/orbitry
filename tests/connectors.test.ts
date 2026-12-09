@@ -15,7 +15,13 @@ describe('connector catalogue', () => {
     for (const c of res.json.data) {
       expect(c.credentialsSchema.type).toBe('object');
       expect(Object.keys(c.credentialsSchema.properties ?? {}).length).toBeGreaterThan(0);
-      expect(c.supportsSync || c.supportsWebhooks).toBe(true);
+      expect(c.supportsSync || c.supportsWebhooks || c.supportsPublishing).toBe(true);
+    }
+    const byId = Object.fromEntries(res.json.data.map((c: any) => [c.id, c]));
+    expect(byId['meta-ads'].campaignActions).toEqual(['setStatus', 'setDailyBudget']);
+    expect(byId['google-play'].supportsReviewReplies).toBe(true);
+    expect(byId.instagram.publishMedia).toEqual(['video', 'image']);
+    {
     }
   });
 
