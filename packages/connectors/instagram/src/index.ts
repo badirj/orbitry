@@ -39,6 +39,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const instagram = defineConnector({
   id: 'instagram',
+  category: 'publishing',
   name: 'Instagram',
   description: 'Publish Reels and image posts to an Instagram professional account. Media is pulled by Meta from your Orbitry public URL.',
   docsUrl: 'https://developers.facebook.com/docs/instagram-platform/content-publishing',

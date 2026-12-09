@@ -7,6 +7,7 @@ import type { CoreContext } from '../context';
 import { AppError, badRequest, notFound } from '../errors';
 import { newId } from '../ids';
 import { auditService } from './audit';
+import { connectorSource } from '@orbitry/registry';
 
 export const connectionInput = z.object({
   provider: z.string().min(1),
@@ -33,6 +34,10 @@ export function connectorInfo(c: AnyConnector) {
     id: c.id,
     name: c.name,
     description: c.description,
+    category: c.category ?? 'other',
+    author: c.author ?? null,
+    version: c.version ?? null,
+    source: connectorSource(c),
     docsUrl: c.docsUrl ?? null,
     capabilities: c.capabilities,
     scope: c.scope,

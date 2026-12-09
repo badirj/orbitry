@@ -158,11 +158,12 @@ export const internals = { wait: sleep };
 
 export const metaAds = defineConnector({
   id: 'meta-ads',
+  category: 'ads',
   name: 'Meta Ads',
   description:
     'Daily spend, impressions, clicks and app installs per campaign from Facebook and Instagram ads, plus campaign names, status and budgets.',
   docsUrl: 'https://developers.facebook.com/docs/marketing-api/insights',
-  capabilities: ['read:metrics', 'read:campaigns'],
+  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns'],
   scope: 'app',
   // Meta keeps updating recent days as conversions are attributed (default 7-day click window).
   lookbackDays: 7,

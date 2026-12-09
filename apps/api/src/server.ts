@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { createCore, type VideoRenderer } from '@orbitry/core';
+import { createCore, loadRegistry, type VideoRenderer } from '@orbitry/core';
 import { createDb } from '@orbitry/db';
 import { startScheduler } from '@orbitry/worker';
 import { createApp } from './app';
@@ -24,6 +24,7 @@ const core = createCore({
   publicUrl: env.publicUrl,
   allowSignup: env.allowSignup,
   allowPrivateHosts: env.allowPrivateHosts,
+  registry: await loadRegistry(env.connectors),
 });
 
 const app = createApp(core, { secureCookies: env.publicUrl.startsWith('https://') });

@@ -1,0 +1,15 @@
+{
+  "name": "orbitry-connector-__ID__",
+  "version": "0.1.0",
+  "description": "__NAME__ connector for Orbitry.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["orbitry-connector"],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

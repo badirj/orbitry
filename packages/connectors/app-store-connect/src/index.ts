@@ -147,6 +147,7 @@ async function fetchDay(
 
 export const appStoreConnect = defineConnector({
   id: 'app-store-connect',
+  category: 'stores',
   name: 'App Store Connect',
   description: 'Daily first-time downloads and redownloads per country from App Store Sales reports.',
   docsUrl: 'https://developer.apple.com/documentation/appstoreconnectapi/download-sales-and-trends-reports',

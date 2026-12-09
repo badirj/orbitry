@@ -183,10 +183,11 @@ const quote = (s: string) => `'${s.replace(/'/g, '')}'`;
 
 export const googleAds = defineConnector({
   id: 'google-ads',
+  category: 'ads',
   name: 'Google Ads',
   description: 'Daily cost, impressions, clicks and app installs per campaign (App campaigns included), plus campaign status and budgets.',
   docsUrl: 'https://developers.google.com/google-ads/api/docs/start',
-  capabilities: ['read:metrics', 'read:campaigns'],
+  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns'],
   scope: 'app',
   lookbackDays: 7,
   backfillDays: 30,

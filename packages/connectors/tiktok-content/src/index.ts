@@ -85,6 +85,7 @@ export function chunkPlan(size: number) {
 
 export const tiktokContent = defineConnector({
   id: 'tiktok-content',
+  category: 'publishing',
   name: 'TikTok (posting)',
   description: 'Send videos to a creator\'s TikTok inbox as drafts, or post directly with an audited app.',
   docsUrl: 'https://developers.tiktok.com/doc/content-posting-api-get-started',

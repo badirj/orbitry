@@ -141,10 +141,11 @@ async function currencyRate(client: TikTokClient, config: Config): Promise<numbe
 
 export const tiktokAds = defineConnector({
   id: 'tiktok-ads',
+  category: 'ads',
   name: 'TikTok Ads',
   description: 'Daily spend, impressions, clicks and app installs per campaign from the TikTok Business API, plus campaign status and budgets.',
   docsUrl: 'https://business-api.tiktok.com/portal/docs',
-  capabilities: ['read:metrics', 'read:campaigns'],
+  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns'],
   scope: 'app',
   lookbackDays: 7,
   backfillDays: 30,

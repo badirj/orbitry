@@ -70,6 +70,7 @@ export function mapReport(rows: ReportRow[]): MetricPoint[] {
 
 export const ga4 = defineConnector({
   id: 'ga4',
+  category: 'analytics',
   name: 'Google Analytics 4 / Firebase',
   description: 'Daily active users, new users and sessions per platform and country from the GA4 Data API.',
   docsUrl: 'https://developers.google.com/analytics/devguides/reporting/data/v1',

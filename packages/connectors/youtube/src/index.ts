@@ -41,6 +41,7 @@ export function videoTitle(title: string | null | undefined, caption: string) {
 
 export const youtube = defineConnector({
   id: 'youtube',
+  category: 'publishing',
   name: 'YouTube',
   description: 'Upload videos and Shorts (vertical, up to 3 minutes) to a YouTube channel.',
   docsUrl: 'https://developers.google.com/youtube/v3/guides/uploading_a_video',

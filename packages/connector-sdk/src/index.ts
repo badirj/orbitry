@@ -4,6 +4,7 @@ import type { MetricPoint } from './metrics';
 export * from './metrics';
 export * from './errors';
 export * from './helpers';
+export * from './conformance';
 
 export type Capability =
   | 'read:metrics'
@@ -12,6 +13,11 @@ export type Capability =
   | 'publish:content'
   | 'read:reviews'
   | 'webhooks';
+
+export type ConnectorCategory = 'ads' | 'stores' | 'analytics' | 'attribution' | 'revenue' | 'publishing' | 'other';
+
+export const CAPABILITIES: Capability[] = ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:reviews', 'webhooks'];
+export const CATEGORIES: ConnectorCategory[] = ['ads', 'stores', 'analytics', 'attribution', 'revenue', 'publishing', 'other'];
 
 export interface Logger {
   info(msg: string, data?: Record<string, unknown>): void;
@@ -188,6 +194,12 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   id: string;
   name: string;
   description: string;
+  /** Marketplace shelf. Default: other. */
+  category?: ConnectorCategory;
+  /** Who maintains it (community connectors). */
+  author?: string;
+  /** Connector version (community connectors: the npm package version). */
+  version?: string;
   /** Link to setup docs shown in the dashboard. */
   docsUrl?: string;
   capabilities: Capability[];

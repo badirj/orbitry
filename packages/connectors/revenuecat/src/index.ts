@@ -146,6 +146,7 @@ async function fetchOverview(
 
 export const revenuecat = defineConnector({
   id: 'revenuecat',
+  category: 'revenue',
   name: 'RevenueCat',
   description: 'Subscription revenue, trials and refunds from RevenueCat (webhooks) plus MRR and active subscription snapshots.',
   docsUrl: 'https://www.revenuecat.com/docs/integrations/webhooks',

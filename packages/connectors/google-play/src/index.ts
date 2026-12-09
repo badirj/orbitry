@@ -173,6 +173,7 @@ async function download(f: typeof fetch, token: string, bucket: string, object: 
 
 export const googlePlay = defineConnector({
   id: 'google-play',
+  category: 'stores',
   name: 'Google Play',
   description: 'Daily installs and uninstalls per country from the Play Console statistics exports in Cloud Storage.',
   docsUrl: 'https://support.google.com/googleplay/android-developer/answer/6135870',

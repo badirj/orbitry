@@ -21,7 +21,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p packages/video/tsconfig.json --noEmit",
     "test": "vitest run",
     "build:web": "npm run build -w @orbitry/web",
-    "video:smoke": "tsx scripts/video-smoke.ts"
+    "video:smoke": "tsx scripts/video-smoke.ts",
+    "connector:new": "tsx scripts/new-connector.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

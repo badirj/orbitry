@@ -3,6 +3,7 @@ import { AppError, GROUP_BY, actorScopes, addDays, hasScope, today, type Actor, 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { loadPlaybooks } from './playbooks';
 
 export const SERVER_INFO = { name: 'orbitry', version: '0.1.0' } as const;
 
@@ -208,10 +209,11 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
           storeUrl: z.string().optional().describe("Defaults to the app's store page"),
           options: z.record(z.string(), z.unknown()).default({}),
           reason,
+          dryRun,
         },
         annotations: write,
       },
-      run(async ({ reason: why, ...params }) => core.actions.propose(actor, { kind: 'campaign.create', params, reason: why })),
+      run(async ({ reason: why, dryRun: dry, ...params }) => core.actions.propose(actor, { kind: 'campaign.create', params, reason: why, dryRun: dry })),
     );
     server.registerTool(
       'create_rule',
@@ -455,5 +457,25 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
     );
   }
 
+
+  // Playbooks (playbooks/*/SKILL.md) as prompts: /weekly-growth-report and friends in any MCP client.
+  for (const pb of loadPlaybooks()) {
+    server.registerPrompt(
+      pb.name,
+      {
+        title: pb.name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+        description: pb.description,
+        argsSchema: { request: z.string().optional().describe('Anything specific: app, country, budget, period...') },
+      },
+      ({ request }) => ({
+        messages: [
+          {
+            role: 'user',
+            content: { type: 'text', text: request ? `${pb.body}\n\n## The user's request\n\n${request}` : pb.body },
+          },
+        ],
+      }),
+    );
+  }
   return server;
 }

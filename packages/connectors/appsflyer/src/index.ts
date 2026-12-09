@@ -88,6 +88,7 @@ async function pull(
 
 export const appsflyer = defineConnector({
   id: 'appsflyer',
+  category: 'attribution',
   name: 'AppsFlyer',
   description: 'Attributed installs per media source and campaign from the AppsFlyer Pull API (aggregate partners-by-date report).',
   docsUrl: 'https://support.appsflyer.com/hc/en-us/articles/207034346',

@@ -63,6 +63,7 @@ async function report(f: typeof fetch, token: string, appToken: string, from: st
 
 export const adjust = defineConnector({
   id: 'adjust',
+  category: 'attribution',
   name: 'Adjust',
   description: 'Attributed installs per network, campaign, country and OS from the Adjust Report Service API.',
   docsUrl: 'https://dev.adjust.com/en/api/rs-api/',

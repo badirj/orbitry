@@ -187,6 +187,7 @@ async function report(
 
 export const appleAds = defineConnector({
   id: 'apple-ads',
+  category: 'ads',
   name: 'Apple Ads',
   description:
     'Daily spend, impressions, taps and installs per App Store campaign from the Apple Ads Platform API, plus campaign status and budgets. Beta: verify numbers against the Apple Ads dashboard.',

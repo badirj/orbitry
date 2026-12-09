@@ -33,6 +33,7 @@ async function users(f: typeof fetch, c: z.infer<typeof credentialsSchema>, regi
 
 export const amplitude = defineConnector({
   id: 'amplitude',
+  category: 'analytics',
   name: 'Amplitude',
   description: 'Daily active and new users from the Amplitude Dashboard REST API.',
   docsUrl: 'https://amplitude.com/docs/apis/analytics/dashboard-rest',

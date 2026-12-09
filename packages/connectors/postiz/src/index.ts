@@ -45,6 +45,7 @@ async function integration(ctx: Pick<ActionContext<C, K>, 'credentials' | 'confi
 
 export const postiz = defineConnector({
   id: 'postiz',
+  category: 'publishing',
   name: 'Postiz',
   description: 'Hand posts to a Postiz instance (cloud or self-hosted) to reach X, LinkedIn, Threads, Bluesky, Pinterest and 25+ more networks.',
   docsUrl: 'https://docs.postiz.com/public-api',

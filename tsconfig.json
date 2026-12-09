@@ -6,7 +6,8 @@
     "apps/worker/src",
     "packages/*/src",
     "packages/connectors/*/src",
-    "tests"
+    "tests",
+    "templates/connector/src"
   ],
   "exclude": [
     "packages/video"

@@ -29,6 +29,8 @@ cp .env.example .env    # set ORBITRY_SECRET_KEY (32 random bytes, hex)
 docker compose up -d    # Postgres + API (:4000) + dashboard (:3000)
 ```
 
+For video templates, build with `--build-arg WITH_VIDEO=true`, which installs the Chrome libraries, and set `ORBITRY_VIDEO=remotion`.
+
 ## Connect an agent (MCP)
 
 Create an API key under **API keys & MCP** in the dashboard, pick its scopes, then:
@@ -167,9 +169,30 @@ Money is stored in USD. Ad accounts billed in another currency need `fxRateToUsd
 
 Verified only against recorded/fake API responses so far: Apple Ads (beta), TikTok's install metric name (configurable via `installMetric`), and Google Play column names. Please open an issue with a redacted sample if numbers look off.
 
-## Writing a connector
+## Community connectors
 
-See [docs/connectors.md](docs/connectors.md). A connector declares its credentials schema (zod), and implements `sync()` (pull), `handleWebhook()` (push), or both. Everything returns canonical `MetricPoint`s.
+Any npm package that exports a `defineConnector(...)` can be loaded next to the built-in connectors:
+
+```bash
+ORBITRY_CONNECTORS=orbitry-connector-foo,./my-connectors/bar/src/index.ts npm run dev
+```
+
+Each connector is checked against the contract at boot, and a broken one stops the server with a readable message. The dashboard's **Connectors** page lists everything installed, marked built-in or community.
+
+Community connectors run with the server's permissions, so review a package before you add it.
+
+Start one with `npm run connector:new -- <id> "<Name>"`. The guide is [docs/connectors.md](docs/connectors.md).
+
+## Agent playbooks
+
+[`playbooks/`](playbooks/README.md) holds ready-made agent workflows written as standard `SKILL.md` skills:
+
+- `weekly-growth-report`
+- `new-country-launch`
+- `creative-fatigue`
+- `review-triage`
+
+The MCP server also serves them as **prompts**, so in Claude you can type `/weekly-growth-report`. Their writes are requests like any other, so guardrails and approvals still apply.
 
 ## Development
 

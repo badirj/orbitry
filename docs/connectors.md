@@ -1,45 +1,59 @@
 # Writing a connector
 
-A connector teaches Orbitry how to talk to one platform. It lives in `packages/connectors/<id>` and is registered in `packages/registry/src/index.ts`.
+A connector teaches Orbitry one platform: how to check credentials, what to pull on a sync, and optionally how to act (pause campaigns, reply to reviews, publish posts). Built-in connectors live in `packages/connectors/*`. Community connectors are ordinary npm packages that a server loads at boot.
 
-## Shape
+## Start
 
-```ts
-import { defineConnector, utcDay } from '@orbitry/connector-sdk';
-import { z } from 'zod';
-
-export const example = defineConnector({
-  id: 'example',
-  name: 'Example Ads',
-  description: 'Spend, impressions and installs from Example Ads.',
-  capabilities: ['read:metrics'],
-  scope: 'app',                       // the connection belongs to one app
-  credentialsSchema: z.object({ token: z.string() }),   // stored encrypted
-  configSchema: z.object({ accountId: z.string() }),    // stored as plain JSON
-
-  async testConnection({ credentials, fetch }) { /* throw on bad credentials */ },
-
-  async sync({ credentials, config, range, fetch }) {
-    // range.from / range.to are inclusive UTC days
-    return {
-      metrics: [
-        { date: '2026-12-01', metric: 'spend', value: 120.5, mode: 'set', campaignId: '123' },
-      ],
-    };
-  },
-});
+```bash
+npm run connector:new -- my-network "My Network" "Your name"
+npx vitest run connectors-local/my-network
+ORBITRY_CONNECTORS=./connectors-local/my-network/src/index.ts npm run dev
 ```
 
-## Rules
+The scaffold is a working connector with a contract test. Change the URLs and mapping, and keep the test green.
 
-- **Use canonical metrics.** Names come from `METRICS` in `@orbitry/connector-sdk`. Need a new one? Add it there with its kind (`flow` or `gauge`) and unit.
-- **`set` vs `increment`.** Pulled daily totals use `set`, so re-syncing a day is idempotent. Webhook events use `increment`; the core drops duplicate deliveries by `externalId`.
-- **Money is USD.** Convert before returning, or use a source field that is already in USD.
-- **Dimensions.** `platform` (`ios`, `android`, `web`, `other`), `country` (ISO alpha-2), `campaignId`. Leave out what you do not know.
+## The contract
+
+`defineConnector({...})` from `@orbitry/connector-sdk`:
+
+| Field | Notes |
+| --- | --- |
+| `id` | 2–41 characters: lowercase letters, digits, dashes. Unique on the server. A clash fails boot. |
+| `name`, `description`, `category`, `author`, `version`, `docsUrl` | Shown in the dashboard's Connectors page and to agents. `category` is one of `ads`, `stores`, `analytics`, `attribution`, `revenue`, `publishing`, `other`. |
+| `scope` | `app`: the connection belongs to one app, which is the usual case. `workspace`: one connection covers many apps. |
+| `credentialsSchema` | zod. Secrets are stored encrypted and never returned. Use `.describe()`, because the dashboard shows it as the field hint. |
+| `configSchema` | zod. Non-secret settings, such as account ids. |
+| `capabilities` | What it does. Each one needs its implementation, which `checkConnector` enforces. |
+| `testConnection` | Throw `ConnectorAuthError` for bad credentials, with a message a person can act on. |
+| `sync({range})` | Return `{ metrics, campaigns?, reviews? }` for the UTC days in `range`. Use `mode: 'set'` for synced numbers. `lookbackDays` re-pulls recent days that platforms revise. |
+| `campaignActions` | `setStatus`, `setDailyBudget`, `createCampaign`. Every call goes through Orbitry's guardrails and approvals first. |
+| `reviewActions`, `publisher`, `handleWebhook` | Review replies, content publishing, and push events. |
+
+Metric names come from `METRICS` in the SDK, such as `spend`, `ad_installs`, `revenue` and `active_users`. Orbitry has one vocabulary on purpose, so that rules, dashboards and agents work across platforms. If you need a new metric, propose it upstream.
+
+## Data rules
+
+- **`set` vs `increment`.** Pulled daily totals use `set`, so syncing a day again is idempotent. Webhook events use `increment`. The core drops duplicate deliveries by `externalId`.
+- **Money is USD.** Convert before returning, or use a source field that is already in USD. For accounts billed in another currency, ask for `fxRateToUsd` in config; see `usdMultiplier`.
+- **Dimensions.** `platform` (`ios`, `android`, `web`, `other`), `country` (ISO alpha-2, upper case) and `campaignId`. Leave out what you do not know.
 - **No secrets in logs or errors.** Errors bubble up into `lastError`, which users and agents can read.
-- **Use the injected `fetch`.** Tests replace it; see `tests/api.test.ts`.
-- **Webhooks must authenticate.** Throw `ConnectorAuthError` when the shared secret or signature does not match.
+- **Webhooks must authenticate.** Throw `ConnectorAuthError` when the shared secret or the signature does not match. Use `safeEqual` for comparisons.
+- **Test the mapping without HTTP.** Map platform payloads in a pure function, like `mapEvent` in the RevenueCat connector, and unit-test it next to the code.
 
-## Testing
+## Rules for community connectors
 
-Put unit tests next to the code (`src/*.test.ts`). Map platform payloads with a pure function (like `mapEvent` in the RevenueCat connector) so the mapping is easy to test without HTTP.
+- **Use the `fetch` you are given.** It blocks private network addresses unless the operator allows them. Do not import an HTTP client that bypasses it.
+- **Keep secrets in `credentialsSchema`.** Anything in config is shown in the dashboard and the API.
+- **Be idempotent.** A sync can run again for the same days at any time.
+- **Return readable errors.** They are shown to the user and to agents as the connection's last error.
+- **Read before you write.** Actions should do exactly one change and return what changed, because Orbitry logs it in the audit trail.
+
+A community connector runs inside the Orbitry server with the server's permissions. Operators should review the code of any package before adding it to `ORBITRY_CONNECTORS`, as they would with any dependency.
+
+## Checks
+
+`checkConnector(def)` lists contract problems, and the server refuses to boot with an invalid connector. `checkSyncResult(result, range)` checks what `sync` returns: known metrics, `YYYY-MM-DD` dates inside the range, finite numbers, and ISO country codes.
+
+## Publish
+
+Publish to npm with the keyword `orbitry-connector`, so it appears in [the npm search the dashboard links to](https://www.npmjs.com/search?q=keywords:orbitry-connector). To ship it built in, open a PR that moves it under `packages/connectors/` and registers it in `packages/registry`.

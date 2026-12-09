@@ -51,6 +51,7 @@ export function mapHogqlResults(results: unknown[][]): MetricPoint[] {
 
 export const posthog = defineConnector({
   id: 'posthog',
+  category: 'analytics',
   name: 'PostHog',
   description: 'Daily active users and sessions per platform and country, via HogQL.',
   docsUrl: 'https://posthog.com/docs/api/queries',

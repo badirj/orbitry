@@ -1,4 +1,4 @@
-import { createCore } from '@orbitry/core';
+import { createCore, loadRegistry } from '@orbitry/core';
 import { createDb } from '@orbitry/db';
 import { startScheduler } from './scheduler';
 
@@ -12,7 +12,12 @@ if (!url || !secretKey) {
 
 const handle = createDb({ url });
 await handle.migrate();
-const core = createCore({ db: handle.db, secretKey, allowPrivateHosts: process.env.ORBITRY_ALLOW_PRIVATE_HOSTS === 'true' });
+const core = createCore({
+  db: handle.db,
+  secretKey,
+  allowPrivateHosts: process.env.ORBITRY_ALLOW_PRIVATE_HOSTS === 'true',
+  registry: await loadRegistry((process.env.ORBITRY_CONNECTORS ?? '').split(',')),
+});
 const scheduler = startScheduler(core, { intervalMinutes: Number(process.env.SYNC_INTERVAL_MINUTES ?? 60) });
 console.log('[orbitry] worker started');
 

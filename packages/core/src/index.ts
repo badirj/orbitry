@@ -90,3 +90,4 @@ export function createCore(opts: CoreOptions) {
 }
 
 export type Core = ReturnType<typeof createCore>;
+export { loadRegistry, connectorSource } from '@orbitry/registry';
