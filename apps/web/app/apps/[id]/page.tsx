@@ -69,6 +69,25 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [rotating, setRotating] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  async function campaignAction(kind: string, params: Record<string, unknown>) {
+    try {
+      const r = await api<{ status: string; summary: string; policyNotes: string[]; error: string | null }>('/actions', {
+        method: 'POST',
+        body: { kind, params },
+      });
+      setActionMsg(
+        r.status === 'executed'
+          ? `Done: ${r.summary}`
+          : r.status === 'pending'
+            ? `Waiting for approval: ${r.summary}`
+            : `${r.status}: ${r.error ?? r.policyNotes.join('; ')}`,
+      );
+      await loadCampaigns();
+    } catch (e) {
+      setActionMsg((e as Error).message);
+    }
+  }
   const [error, setError] = useState<string | null>(null);
 
   const loadConnections = () =>
@@ -140,6 +159,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
       {campaigns.length > 0 && (
         <>
           <h2>Campaigns</h2>
+          {actionMsg && <p className="muted">{actionMsg}</p>}
           <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
             <table>
               <thead>
@@ -151,6 +171,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                   <th className="n">Installs</th>
                   <th className="n">CPI</th>
                   <th className="n">CTR</th>
+                  {canWrite && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -167,6 +188,21 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                     <td className="n">{fmt.num(c.performance.installs)}</td>
                     <td className="n">{c.performance.cpi === null ? '–' : `${c.performance.cpi.toFixed(2)}`}</td>
                     <td className="n">{fmt.pct(c.performance.ctr)}</td>
+                    {canWrite && (
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button onClick={() => campaignAction(c.status === 'active' ? 'campaign.pause' : 'campaign.resume', { campaignId: c.id })}>
+                          {c.status === 'active' ? 'Pause' : 'Resume'}
+                        </button>{' '}
+                        <button
+                          onClick={() => {
+                            const v = prompt(`New daily budget (USD) for "${c.name}"`, String(c.dailyBudget ?? ''));
+                            if (v) campaignAction('campaign.set_budget', { campaignId: c.id, dailyBudgetUsd: Number(v) });
+                          }}
+                        >
+                          Budget
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

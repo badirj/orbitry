@@ -28,8 +28,11 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
       <nav className="nav">
         <Link href="/" className="brand">◎ Orbitry</Link>
         <Link href="/">Apps</Link>
+        <Link href="/approvals">Approvals</Link>
+        <Link href="/rules">Rules</Link>
         <Link href="/settings/api-keys">API keys &amp; MCP</Link>
         <Link href="/settings/team">Team</Link>
+        <Link href="/settings/guardrails">Guardrails</Link>
         <span className="spacer" />
         {me && <span className="muted">{workspace?.name} · {me.user?.email}</span>}
         <button onClick={logout}>Sign out</button>
