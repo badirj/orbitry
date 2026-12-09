@@ -47,6 +47,22 @@ type AssetRow = typeof tables.assets.$inferSelect;
 
 const ASSET_URL_TTL_S = 6 * 3600;
 
+/** Hand an asset to a connector: metadata, a signed public URL and a lazy reader. */
+export function toPublishAsset(ctx: CoreContext, asset: AssetRow, url: string): PublishAsset {
+  return {
+    name: asset.name,
+    mimeType: asset.mimeType,
+    size: asset.size,
+    kind: asset.kind,
+    url,
+    read: async () => {
+      const bytes = await ctx.storage.get(asset.storageKey);
+      if (!bytes) throw new Error(`Asset ${asset.id} is missing from storage`);
+      return bytes;
+    },
+  };
+}
+
 /** One background publishing run at a time per core (keyed by context). */
 const inflight = new WeakMap<CoreContext, Promise<unknown>>();
 
@@ -106,20 +122,7 @@ export function contentService(ctx: CoreContext) {
   async function publishTarget(post: PostRow, asset: AssetRow | null, target: TargetRow) {
     const { connector, actionCtx } = await loadConnection(ctx, target.connectionId);
     const pub = (connector as AnyConnector).publisher!;
-    const media: PublishAsset | null = asset
-      ? {
-          name: asset.name,
-          mimeType: asset.mimeType,
-          size: asset.size,
-          kind: asset.kind,
-          url: signedUrl(asset),
-          read: async () => {
-            const bytes = await ctx.storage.get(asset.storageKey);
-            if (!bytes) throw new Error(`Asset ${asset.id} is missing from storage`);
-            return bytes;
-          },
-        }
-      : null;
+    const media: PublishAsset | null = asset ? toPublishAsset(ctx, asset, signedUrl(asset)) : null;
     await db.update(pt).set({ status: 'publishing', attempts: target.attempts + 1, error: null }).where(eq(pt.id, target.id));
     try {
       const res = await pub.publish(actionCtx, { caption: post.caption, title: post.title, asset: media, options: target.options });

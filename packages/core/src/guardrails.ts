@@ -86,6 +86,16 @@ export function decideSpendChange(g: Guardrails, by: Requester, change: SpendCha
   return { outcome: 'execute', notes: [`-$${(-delta).toFixed(2)}/day lowers spend`] };
 }
 
+/** New campaigns are created paused, but they are real objects with a budget: cap it and gate non-owners. */
+export function decideNewCampaign(g: Guardrails, by: Requester, dailyBudgetUsd: number): Decision {
+  if (!(dailyBudgetUsd > 0)) return { outcome: 'reject', notes: ['Budget must be positive'] };
+  if (dailyBudgetUsd > g.maxDailyBudgetUsd) {
+    return { outcome: 'reject', notes: [`$${dailyBudgetUsd}/day is above the $${g.maxDailyBudgetUsd}/day cap`] };
+  }
+  const notes = ['Created paused; resuming is a separate request'];
+  return needsApproval(g, by) ? { outcome: 'pending', notes: ['Creating campaigns needs approval', ...notes] } : { outcome: 'execute', notes };
+}
+
 export function decidePublishing(g: Guardrails, by: Requester): Decision {
   if (by === 'user') return g.requireApprovalForUsers ? { outcome: 'pending', notes: ['Users need approval in this workspace'] } : { outcome: 'execute', notes: [] };
   return g.requireApprovalForPublishing

@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../errors';
 import { decidePublishing, decideSpendChange, type Decision, type Requester } from '../guardrails';
 import { newId } from '../ids';
 import { auditService } from './audit';
+import { campaignCreateHandlers } from './campaignCreate';
 import { contentHandlers } from './content';
 import { notifyService } from './notify';
 import { settingsService } from './settings';
@@ -31,6 +32,8 @@ export interface ActionHandler {
   scope: Scope;
   prepare(actor: Actor, params: unknown, requester: Requester): Promise<Prepared>;
   execute(row: ActionRow): Promise<unknown>;
+  /** Long-running (uploads, platform processing): run after the request returns, status 'executing' meanwhile. */
+  background?: boolean;
 }
 
 export const proposeInput = z.object({
@@ -200,8 +203,11 @@ function reviewHandlers(ctx: CoreContext): ActionHandler[] {
   ];
 }
 
+/** Background executions per core, so tests and shutdown can wait for them. */
+const running = new WeakMap<CoreContext, Set<Promise<unknown>>>();
+
 export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] = []) {
-  extraHandlers = [...contentHandlers(ctx), ...extraHandlers];
+  extraHandlers = [...contentHandlers(ctx), ...campaignCreateHandlers(ctx), ...extraHandlers];
   const { db } = ctx;
   const audit = auditService(ctx);
   const notify = notifyService(ctx);
@@ -223,6 +229,20 @@ export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] 
   }
 
   /** Run an approved request exactly once (the status flip is the lock). */
+  /** Run now, or start in the background for slow handlers and return the 'executing' row. */
+  async function dispatch(id: string, kind: string): Promise<ActionRow> {
+    if (!handlerOf(kind).background) return run(id);
+    const [row] = await db.update(a).set({ status: 'executing' }).where(and(eq(a.id, id), eq(a.status, 'approved'))).returning();
+    if (!row) throw conflict('This request is not approved or already ran');
+    await db.update(a).set({ status: 'approved' }).where(eq(a.id, id));
+    const set = running.get(ctx) ?? new Set();
+    running.set(ctx, set);
+    const job = run(id).catch((err) => ctx.logger.error('background action failed', { id, error: (err as Error).message }));
+    set.add(job);
+    void job.finally(() => set.delete(job));
+    return { ...row, status: 'executing' };
+  }
+
   async function run(id: string): Promise<ActionRow> {
     const claimed = await db
       .update(a)
@@ -253,6 +273,11 @@ export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] 
 
   return {
     kinds: () => [...handlers.keys()],
+
+    /** Wait for background executions started so far. */
+    async idle() {
+      await Promise.all([...(running.get(ctx) ?? [])]);
+    },
 
     /**
      * Ask for a write. Guardrails decide: run now, wait for a human, or reject.
@@ -303,7 +328,7 @@ export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] 
         return { ...row!, summary: prepared.summary };
       }
       if (outcome === 'reject') return { ...row!, summary: prepared.summary };
-      return { ...(await run(id)), summary: prepared.summary };
+      return { ...(await dispatch(id, input.kind)), summary: prepared.summary };
     },
 
     async approve(actor: Actor, id: string, note?: string) {
@@ -332,7 +357,7 @@ export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] 
         .returning({ id: a.id });
       if (!flipped.length) throw conflict('Request was decided by someone else');
       await audit.record(actor, 'action.approved', { type: 'action_request', id }, { kind: row.kind });
-      return run(id);
+      return dispatch(id, row.kind);
     },
 
     async reject(actor: Actor, id: string, note?: string) {

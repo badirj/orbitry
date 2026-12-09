@@ -133,6 +133,29 @@ export function mapCampaign(c: CampaignRow, rate: number): CampaignRecord {
   };
 }
 
+export const createOptionsSchema = z.object({
+  pageId: z.string().regex(/^\d+$/).describe('Facebook Page the ad runs as'),
+  applicationId: z.string().regex(/^\d+$/).describe('Meta app id of your mobile app (registered in Meta for Developers)'),
+  instagramActorId: z.string().regex(/^\d+$/).optional().describe('Instagram account id to run the ad as, if different'),
+  ageMin: z.number().int().min(13).max(65).default(18),
+});
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait until an uploaded ad video is processed, then return a thumbnail URL (creatives need one). */
+async function videoReady(graph: GraphClient, videoId: string, wait = sleep) {
+  for (let i = 0; i < 60; i++) {
+    const v = await graph.get<{ status?: { video_status?: string }; picture?: string }>(videoId, { fields: 'status,picture' });
+    if (v.status?.video_status === 'ready' && v.picture) return v.picture;
+    if (v.status?.video_status === 'error') throw new ConnectorError('Meta could not process the video', 400);
+    await wait(5000);
+  }
+  throw new ConnectorError('Meta is still processing the video after 5 minutes; try again later', 504);
+}
+
+/** Exported for tests: lets them skip the real wait. */
+export const internals = { wait: sleep };
+
 export const metaAds = defineConnector({
   id: 'meta-ads',
   name: 'Meta Ads',
@@ -148,6 +171,94 @@ export const metaAds = defineConnector({
   configSchema,
 
   campaignActions: {
+    createOptionsSchema,
+    /**
+     * App promotion campaign (Advantage campaign budget, so Orbitry can change the budget later)
+     * -> ad set (installs, countries, OS) -> media -> creative -> ad. Everything starts PAUSED.
+     */
+    async createCampaign({ credentials, config, fetch: f, signal }, spec) {
+      const o = createOptionsSchema.parse(spec.options);
+      const graph = new GraphClient(f, credentials, config.apiVersion, signal);
+      const account = await graph.get<AccountInfo>(config.adAccountId, { fields: 'id,currency' });
+      const rate = usdRate(account, config);
+      const minor = Math.round((spec.dailyBudgetUsd / rate) * 100);
+      const created: Record<string, string> = {};
+
+      const campaign = await graph.post<{ id: string }>(`${config.adAccountId}/campaigns`, {
+        name: spec.name,
+        objective: 'OUTCOME_APP_PROMOTION',
+        status: 'PAUSED',
+        special_ad_categories: '[]',
+        daily_budget: String(minor),
+        bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      });
+      created.campaign = campaign.id;
+
+      const adset = await graph.post<{ id: string }>(`${config.adAccountId}/adsets`, {
+        name: `${spec.name} · ${spec.countries.join(',')}`,
+        campaign_id: campaign.id,
+        optimization_goal: 'APP_INSTALLS',
+        billing_event: 'IMPRESSIONS',
+        promoted_object: JSON.stringify({ application_id: o.applicationId, object_store_url: spec.storeUrl }),
+        targeting: JSON.stringify({
+          geo_locations: { countries: spec.countries },
+          user_os: [spec.platform === 'ios' ? 'iOS' : 'Android'],
+          age_min: o.ageMin,
+        }),
+        status: 'PAUSED',
+      });
+      created.adset = adset.id;
+
+      const asset = spec.creative.asset;
+      const cta = { type: 'INSTALL_MOBILE_APP', value: { link: spec.storeUrl } };
+      let story: Record<string, unknown>;
+      if (asset.kind === 'video') {
+        const video = await graph.post<{ id: string }>(`${config.adAccountId}/advideos`, { file_url: asset.url, name: asset.name });
+        created.video = video.id;
+        const thumb = await videoReady(graph, video.id, internals.wait);
+        story = {
+          video_data: { video_id: video.id, image_url: thumb, message: spec.creative.primaryText, title: spec.creative.headline ?? undefined, call_to_action: cta },
+        };
+      } else {
+        const bytes = await asset.read();
+        const img = await graph.post<{ images: Record<string, { hash: string }> }>(`${config.adAccountId}/adimages`, {
+          bytes: Buffer.from(bytes).toString('base64'),
+          name: asset.name,
+        });
+        const hash = Object.values(img.images)[0]?.hash;
+        if (!hash) throw new ConnectorError('Meta did not return an image hash', 502);
+        created.image = hash;
+        story = {
+          link_data: { image_hash: hash, link: spec.storeUrl, message: spec.creative.primaryText, name: spec.creative.headline ?? undefined, call_to_action: cta },
+        };
+      }
+
+      const creative = await graph.post<{ id: string }>(`${config.adAccountId}/adcreatives`, {
+        name: `${spec.name} creative`,
+        object_story_spec: JSON.stringify({ page_id: o.pageId, instagram_actor_id: o.instagramActorId, ...story }),
+      });
+      created.creative = creative.id;
+
+      const ad = await graph.post<{ id: string }>(`${config.adAccountId}/ads`, {
+        name: `${spec.name} ad`,
+        adset_id: adset.id,
+        creative: JSON.stringify({ creative_id: creative.id }),
+        status: 'PAUSED',
+      });
+      created.ad = ad.id;
+
+      return {
+        campaign: {
+          externalId: campaign.id,
+          name: spec.name,
+          status: 'paused',
+          rawStatus: 'PAUSED',
+          objective: 'OUTCOME_APP_PROMOTION',
+          dailyBudget: Math.round((minor / 100) * rate * 100) / 100,
+        },
+        created,
+      };
+    },
     async setStatus({ credentials, config, fetch: f, signal }, { campaignId, status }) {
       const graph = new GraphClient(f, credentials, config.apiVersion, signal);
       await graph.post(campaignId, { status: status === 'active' ? 'ACTIVE' : 'PAUSED' });

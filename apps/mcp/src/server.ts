@@ -191,6 +191,29 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
       run(async (a) => propose('campaign.set_budget', { campaignId: a.campaignId, dailyBudgetUsd: a.dailyBudgetUsd }, a.reason, a.dryRun)),
     );
     server.registerTool(
+      'create_campaign',
+      {
+        title: 'Create an app-install campaign',
+        description:
+          'Create a PAUSED app-install campaign with one ad from a library asset (list_assets) on an ad connection that supports it (Meta). Needs approval by default; resume it later with resume_campaign. Meta options: pageId, applicationId (Meta app id), optional instagramActorId, ageMin.',
+        inputSchema: {
+          connectionId: z.string(),
+          name: z.string(),
+          platform: z.enum(['ios', 'android']),
+          countries: z.array(z.string().length(2)).min(1),
+          dailyBudgetUsd: z.number().positive(),
+          assetId: z.string(),
+          primaryText: z.string(),
+          headline: z.string().optional(),
+          storeUrl: z.string().optional().describe("Defaults to the app's store page"),
+          options: z.record(z.string(), z.unknown()).default({}),
+          reason,
+        },
+        annotations: write,
+      },
+      run(async ({ reason: why, ...params }) => core.actions.propose(actor, { kind: 'campaign.create', params, reason: why })),
+    );
+    server.registerTool(
       'create_rule',
       {
         title: 'Create an automation rule',

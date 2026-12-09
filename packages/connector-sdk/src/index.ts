@@ -150,7 +150,33 @@ export interface Publisher<C, K> {
  * Writes against an ad network. Orbitry calls these only after guardrails and, when required,
  * a human approval. Amounts are USD; the connector converts to the account currency.
  */
+/** A new app-install campaign with one ad. Platforms create it PAUSED; resuming goes through guardrails. */
+export interface NewCampaignSpec {
+  name: string;
+  platform: 'ios' | 'android';
+  /** App Store / Play Store URL of the promoted app. */
+  storeUrl: string;
+  countries: string[];
+  dailyBudgetUsd: number;
+  creative: {
+    asset: PublishAsset;
+    primaryText: string;
+    headline?: string | null;
+  };
+  /** Platform-specific extras (e.g. Meta page id, app id), validated by the connector. */
+  options: Record<string, unknown>;
+}
+
+export interface CreatedCampaign {
+  campaign: CampaignRecord;
+  /** Ids of everything created, for the audit trail and cleanup. */
+  created: Record<string, string>;
+}
+
 export interface CampaignActions<C, K> {
+  createCampaign?(ctx: ActionContext<C, K>, spec: NewCampaignSpec): Promise<CreatedCampaign>;
+  /** Options schema for createCampaign (shown to agents and the dashboard). */
+  createOptionsSchema?: z.ZodType;
   setStatus?(ctx: ActionContext<C, K>, input: { campaignId: string; status: 'active' | 'paused' }): Promise<void>;
   setDailyBudget?(
     ctx: ActionContext<C, K>,
