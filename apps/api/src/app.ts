@@ -144,7 +144,7 @@ export function createApp(core: Core, opts: AppOptions = {}) {
 
   // ---------- Public: signed media URLs (platforms like Instagram pull media from here) ----------
   app.get('/media/:file', async (c) => {
-    const id = c.req.param('file').replace(/.[a-z0-9]+$/i, '');
+    const id = c.req.param('file').replace(/\.[a-z0-9]+$/i, '');
     const res = await core.content.serveSigned(id, Number(c.req.query('exp')), c.req.query('sig') ?? '');
     if (!res) return c.json({ error: { code: 'not_found', message: 'Not found or link expired' } }, 404);
     return c.body(res.bytes as unknown as ArrayBuffer, 200, {

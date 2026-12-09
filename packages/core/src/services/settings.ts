@@ -10,8 +10,23 @@ import { auditService } from './audit';
 const settingsPatch = z.object({
   guardrails: guardrailsSchema.partial().optional(),
   /** Slack-compatible incoming webhook. null removes it. */
-  notifyWebhookUrl: z.url().startsWith('https://').nullish(),
+  notifyWebhookUrl: z
+    .url()
+    .startsWith('https://')
+    .refine((u) => !isPrivateHost(new URL(u).hostname), 'Webhook must point to a public host')
+    .nullish(),
 });
+
+/** Blocks literal internal addresses. DNS names resolving to private IPs are not caught (documented). */
+export function isPrivateHost(host: string): boolean {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.endsWith('.local')) return true;
+  if (h.includes(':')) return h === '::' || h === '::1' || /^f[cd]/.test(h) || h.startsWith('fe80') || h.startsWith('::ffff:');
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
 
 export function settingsService(ctx: CoreContext) {
   const { db } = ctx;

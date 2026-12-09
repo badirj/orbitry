@@ -48,8 +48,23 @@ Any MCP client that speaks Streamable HTTP works. A key only sees the tools its 
 | `list_campaigns` | `campaigns:read` |
 | `list_connections`, `list_connectors` | `connections:read` |
 | `sync_connection` | `sync:run` |
+| `pause_campaign`, `resume_campaign`, `set_campaign_budget`, `create_rule`, `cancel_action_request` | `campaigns:write` |
+| `list_rules`, `preview_rule` | `campaigns:read` |
+| `list_action_requests` | `campaigns:read`, `reviews:read` or `content:read` |
+| `list_reviews` / `reply_to_review` | `reviews:read` / `reviews:write` |
+| `list_assets`, `list_posts` / `create_post`, `publish_post` | `content:read` / `content:write` |
 
 Keys can also be limited to specific apps. Every write is recorded in the audit log.
+
+### Writes go through guardrails
+
+Agents never change a platform directly. Every write (pause, resume, budget, review reply, post) becomes an **action request**, and the workspace guardrails decide:
+
+- **reject**: over a hard limit, for everyone. Defaults: $1,000/day per campaign, +50% per change.
+- **pending**: waits in **Approvals** for an owner or admin. By default this covers agent and rule writes that add spend, plus agent posts and review replies. Pending requests expire after 72h, and hard limits are checked again when someone approves.
+- **execute**: runs right away. This covers pauses and budget cuts, and owners acting in the dashboard.
+
+Try `dryRun: true` to see the decision without recording anything. **Rules** ("if CPI > $4 over 3 days with $20+ spend, pause") run hourly after syncs and use the same path. Approval requests, failures and rule alerts can go to a Slack-compatible webhook.
 
 For a local stdio server that reads the database directly: `ORBITRY_API_KEY=orb_... ORBITRY_SECRET_KEY=... npm run mcp:stdio`.
 
@@ -65,8 +80,18 @@ POST /v1/metrics/query
 GET  /v1/campaigns?appId=...&days=7&status=active
 GET  /v1/connectors               GET/POST /v1/connections
 POST /v1/connections/:id/sync
+PATCH /v1/connections/:id         (rotate credentials, pause)
+POST /v1/actions                  {kind, params, reason, dryRun}   kinds: campaign.pause, campaign.resume,
+                                  campaign.set_budget, review.reply, content.publish
+GET  /v1/actions?status=pending   POST /v1/actions/:id/approve|reject|cancel
+GET/POST /v1/rules                GET /v1/rules/:id/preview
+GET/PATCH /v1/settings            (guardrails, notification webhook)
+GET  /v1/reviews?maxRating=2&unanswered=true
+POST /v1/assets (multipart file)  GET/POST /v1/posts   POST /v1/posts/:id/publish {scheduledAt?}
+GET  /v1/members                  POST /v1/invites
 GET  /v1/audit-log
 POST /webhooks/:connectionId      (inbound, authenticated by the connector)
+GET  /media/:id?exp&sig           (signed, expiring media links for platforms that pull files)
 ```
 
 ## Layout
@@ -97,6 +122,12 @@ packages/
 | **Apple Ads** *(beta)* | spend, impressions, taps, `ad_installs` per campaign (iOS); status and budgets | Apple Ads API client id, team id, key id, EC private key; ad account id. Uses the Platform API v1 (v5 sunsets 26 Jan 2027) |
 | **TikTok Ads** | spend, impressions, clicks, `ad_installs` per campaign; status and budgets | Business API access token + advertiser id |
 | **AppsFlyer** | `attributed_installs` per media source and campaign | API token V2 (Pull API enabled) + app id |
+| **YouTube** | publish videos / Shorts | OAuth client id/secret + refresh token (youtube.upload). Unverified API projects upload as private |
+| **Instagram** | publish Reels and images | Token with instagram_content_publish + IG user id. Needs `ORBITRY_PUBLIC_URL` reachable from the internet (Meta downloads the file) |
+| **TikTok (posting)** | send videos to the creator's inbox (default) or post directly | Content Posting API app: client key/secret + creator refresh token. Direct posts need TikTok's audit, otherwise private only |
+| **Postiz** | hand posts to Postiz (X, LinkedIn, Threads, Bluesky, Pinterest, …) | Postiz API key, channel (integration) id; cloud or self-hosted |
+
+Ad networks with writes: Meta (status; campaign-level budgets), Google Ads (status; non-shared budgets), TikTok (status, budget). Apple Ads is read-only until verified. App Store Connect (key with Customer Support role) and Google Play ("Reply to reviews" permission) also pull reviews and post replies; Google Play only exposes the last 7 days of reviews.
 
 **Three install numbers, never added together:** `installs` come from the stores and are the total; `ad_installs` are what each ad network claims for its own campaigns; `attributed_installs` are the MMP's view per media source. Store totals and network claims usually disagree, which is the point of seeing them side by side.
 

@@ -47,6 +47,9 @@ type AssetRow = typeof tables.assets.$inferSelect;
 
 const ASSET_URL_TTL_S = 6 * 3600;
 
+/** One background publishing run at a time per core (keyed by context). */
+const inflight = new WeakMap<CoreContext, Promise<unknown>>();
+
 export function contentService(ctx: CoreContext) {
   const { db } = ctx;
   const a = tables.assets;
@@ -290,6 +293,20 @@ export function contentService(ctx: CoreContext) {
       return row;
     },
 
+    /** Start a publishing run in the background (uploads can take minutes). Runs are chained, never parallel. */
+    kick() {
+      const next = (inflight.get(ctx) ?? Promise.resolve())
+        .then(() => this.runDue())
+        .catch((err) => ctx.logger.error('background publish failed', { error: (err as Error).message }));
+      inflight.set(ctx, next);
+      return next;
+    },
+
+    /** Resolves when background publishing started so far has finished. */
+    idle() {
+      return inflight.get(ctx) ?? Promise.resolve();
+    },
+
     /** Scheduler: publish due posts, then poll targets that are still processing. */
     async runDue(now = new Date()) {
       const due = await db.select().from(p).where(and(eq(p.status, 'scheduled'), lte(p.scheduledAt, now)));
@@ -306,12 +323,21 @@ export function contentService(ctx: CoreContext) {
 
       const processing = await db.select().from(pt).where(eq(pt.status, 'processing'));
       for (const t of processing) {
+        // Claim it, so two runs never publish the same Instagram container twice.
+        const claimed = await db.update(pt).set({ status: 'publishing' }).where(and(eq(pt.id, t.id), eq(pt.status, 'processing'))).returning({ id: pt.id });
+        if (!claimed.length) continue;
         try {
           const { connector, actionCtx } = await loadConnection(ctx, t.connectionId);
           const check = connector.publisher?.checkStatus;
-          if (!check || !t.externalId) continue;
+          if (!check || !t.externalId) {
+            await db.update(pt).set({ status: 'processing' }).where(eq(pt.id, t.id));
+            continue;
+          }
           const res = await check(actionCtx, t.externalId);
-          if (res.status === 'processing') continue;
+          if (res.status === 'processing') {
+            await db.update(pt).set({ status: 'processing' }).where(eq(pt.id, t.id));
+            continue;
+          }
           await db
             .update(pt)
             .set(
@@ -322,6 +348,7 @@ export function contentService(ctx: CoreContext) {
             .where(eq(pt.id, t.id));
           await settle(t.postId);
         } catch (err) {
+          await db.update(pt).set({ status: 'processing' }).where(eq(pt.id, t.id));
           ctx.logger.warn('publish status check failed', { targetId: t.id, error: (err as Error).message });
         }
       }
@@ -358,10 +385,9 @@ export function contentHandlers(ctx: CoreContext): ActionHandler[] {
       async execute(req) {
         const at = req.params.scheduledAt ? new Date(String(req.params.scheduledAt)) : new Date();
         await content.schedule(req.targetId!, at);
-        // Publish right away when due, so "now" means now and not at the next scheduler tick.
-        if (at.getTime() <= Date.now()) await content.runDue();
-        const [post] = await ctx.db.select().from(tables.posts).where(eq(tables.posts.id, req.targetId!));
-        return { status: post?.status, scheduledAt: at.toISOString() };
+        // "Now" means now, not at the next scheduler tick; but never block the request on uploads.
+        if (at.getTime() <= Date.now()) void content.kick();
+        return { status: 'scheduled', scheduledAt: at.toISOString() };
       },
     },
   ];

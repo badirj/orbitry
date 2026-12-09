@@ -117,6 +117,7 @@ describe('content studio', () => {
 
     const approved = await t.req('POST', `/v1/actions/${req.json.id}/approve`);
     expect(approved.json.status).toBe('executed');
+    await t.core.content.idle();
 
     let got = (await t.req('GET', `/v1/posts/${post.json.id}`)).json;
     const byProvider = Object.fromEntries(got.targets.map((x: any) => [x.provider, x]));
