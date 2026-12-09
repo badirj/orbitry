@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-adjust",
+  "version": "0.1.0",
+  "description": "Adjust connector for Orbitry (Report Service API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

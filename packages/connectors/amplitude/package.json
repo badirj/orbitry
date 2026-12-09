@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-amplitude",
+  "version": "0.1.0",
+  "description": "Amplitude connector for Orbitry (Dashboard REST API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

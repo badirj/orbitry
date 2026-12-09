@@ -218,6 +218,9 @@ export function metricsService(ctx: CoreContext) {
         'mrr',
         'active_subscriptions',
         'active_trials',
+        'active_users',
+        'new_users',
+        'sessions',
       ];
       const [cur] = await query(actor, { metrics: names, from, to, appIds: [appId] });
       const [prev] = await query(actor, { metrics: names, from: prevFrom, to: prevTo, appIds: [appId] });

@@ -122,6 +122,10 @@ packages/
 | **Apple Ads** *(beta)* | spend, impressions, taps, `ad_installs` per campaign (iOS); status and budgets | Apple Ads API client id, team id, key id, EC private key; ad account id. Uses the Platform API v1 (v5 sunsets 26 Jan 2027) |
 | **TikTok Ads** | spend, impressions, clicks, `ad_installs` per campaign; status and budgets | Business API access token + advertiser id |
 | **AppsFlyer** | `attributed_installs` per media source and campaign | API token V2 (Pull API enabled) + app id |
+| **Adjust** | `attributed_installs` per network, campaign, country, OS | API token + app token |
+| **PostHog** | `active_users` (daily), `sessions` per platform and country (HogQL) | Personal API key (query:read), project id, host; optional event filter when a project holds several apps |
+| **Amplitude** | `active_users`, `new_users` (daily) | Project API key + secret key, US/EU region |
+| **GA4 / Firebase** | `active_users`, `new_users`, `sessions` per platform and country | Service account JSON (Viewer on the property), property id, optional stream name |
 | **YouTube** | publish videos / Shorts | OAuth client id/secret + refresh token (youtube.upload). Unverified API projects upload as private |
 | **Instagram** | publish Reels and images | Token with instagram_content_publish + IG user id. Needs `ORBITRY_PUBLIC_URL` reachable from the internet (Meta downloads the file) |
 | **TikTok (posting)** | send videos to the creator's inbox (default) or post directly | Content Posting API app: client key/secret + creator refresh token. Direct posts need TikTok's audit, otherwise private only |

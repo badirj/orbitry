@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-posthog",
+  "version": "0.1.0",
+  "description": "PostHog connector for Orbitry (HogQL query API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

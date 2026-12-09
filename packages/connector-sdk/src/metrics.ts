@@ -54,6 +54,9 @@ export const METRICS = {
   active_trials: def('active_trials', 'gauge', 'count', 'Active free trials'),
   revenue_28d: def('revenue_28d', 'gauge', 'usd', 'Trailing 28-day revenue as reported by the source'),
   new_customers_28d: def('new_customers_28d', 'gauge', 'count', 'Trailing 28-day new customers'),
+  active_users: def('active_users', 'gauge', 'count', 'Daily active users (collapsing dates keeps the latest day; sum across platforms/countries)'),
+  new_users: def('new_users', 'flow', 'count', 'First-time users seen by product analytics (not store installs)'),
+  sessions: def('sessions', 'flow', 'count', 'App sessions'),
   active_users_28d: def('active_users_28d', 'gauge', 'count', 'Trailing 28-day active users'),
 } as const satisfies Record<string, MetricDef>;
 

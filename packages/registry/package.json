@@ -20,6 +20,10 @@
     "@orbitry/connector-youtube": "*",
     "@orbitry/connector-instagram": "*",
     "@orbitry/connector-tiktok-content": "*",
-    "@orbitry/connector-postiz": "*"
+    "@orbitry/connector-postiz": "*",
+    "@orbitry/connector-adjust": "*",
+    "@orbitry/connector-posthog": "*",
+    "@orbitry/connector-amplitude": "*",
+    "@orbitry/connector-ga4": "*"
   }
 }

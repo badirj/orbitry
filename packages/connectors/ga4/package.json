@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-ga4",
+  "version": "0.1.0",
+  "description": "Google Analytics 4 / Firebase connector for Orbitry (Data API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

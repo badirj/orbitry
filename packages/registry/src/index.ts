@@ -11,6 +11,10 @@ import { youtube } from '@orbitry/connector-youtube';
 import { instagram } from '@orbitry/connector-instagram';
 import { tiktokContent } from '@orbitry/connector-tiktok-content';
 import { postiz } from '@orbitry/connector-postiz';
+import { adjust } from '@orbitry/connector-adjust';
+import { posthog } from '@orbitry/connector-posthog';
+import { amplitude } from '@orbitry/connector-amplitude';
+import { ga4 } from '@orbitry/connector-ga4';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
 
@@ -37,6 +41,10 @@ export const builtinConnectors: AnyConnector[] = [
   instagram as unknown as AnyConnector,
   tiktokContent as unknown as AnyConnector,
   postiz as unknown as AnyConnector,
+  adjust as unknown as AnyConnector,
+  posthog as unknown as AnyConnector,
+  amplitude as unknown as AnyConnector,
+  ga4 as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);
