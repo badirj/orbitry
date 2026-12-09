@@ -34,6 +34,7 @@ export function loadEnv() {
     embeddedWorker: bool(process.env.ORBITRY_EMBEDDED_WORKER, true),
     /** 'remotion' to enable template video rendering (needs @orbitry/video). */
     video: process.env.ORBITRY_VIDEO || '',
+    allowPrivateHosts: bool(process.env.ORBITRY_ALLOW_PRIVATE_HOSTS, false),
     syncIntervalMinutes: Number(process.env.SYNC_INTERVAL_MINUTES ?? 60),
   };
 }

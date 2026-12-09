@@ -61,7 +61,7 @@ export async function loadConnection(ctx: CoreContext, connectionId: string) {
     actionCtx: {
       credentials: connector.credentialsSchema.parse(stored),
       config: connector.configSchema.parse(row.config),
-      fetch: ctx.fetch,
+      fetch: ctx.connectorFetch,
       logger: ctx.logger,
       async saveCredentials(partial: Record<string, unknown>) {
         Object.assign(stored, partial);

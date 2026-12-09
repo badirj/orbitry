@@ -127,7 +127,7 @@ export function connectionsService(ctx: CoreContext) {
           await connector.testConnection({
             credentials: credentials.data,
             config: config.data,
-            fetch: ctx.fetch,
+            fetch: ctx.connectorFetch,
             logger: ctx.logger,
           });
         } catch (err) {
@@ -174,7 +174,7 @@ export function connectionsService(ctx: CoreContext) {
         if (!config.success) throw badRequest('Invalid config', z.treeifyError(config.error));
         if (input.test && connector.testConnection) {
           try {
-            await connector.testConnection({ credentials: credentials.data, config: config.data, fetch: ctx.fetch, logger: ctx.logger });
+            await connector.testConnection({ credentials: credentials.data, config: config.data, fetch: ctx.connectorFetch, logger: ctx.logger });
           } catch (err) {
             throw new AppError('upstream_error', `Could not connect to ${connector.name}: ${(err as Error).message}`);
           }

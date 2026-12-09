@@ -7,6 +7,7 @@ import { badRequest, notFound } from '../errors';
 import { newId } from '../ids';
 import { auditService } from './audit';
 import { contentService } from './content';
+import { isPublicHttpUrl } from '../net';
 
 const renderInput = z.object({
   template: z.string().min(1),
@@ -96,6 +97,12 @@ export function videosService(ctx: CoreContext) {
       const variants = input.variants.length ? input.variants : [{}];
       const propsList = variants.map((variant) => {
         const merged = { ...input.props, ...variant, ...fromAssets };
+        for (const prop of Object.keys(template.assetProps)) {
+          const v = merged[prop];
+          if (v === undefined || v === null || fromAssets[prop] !== undefined) continue;
+          // The renderer's browser loads these on the server: no file:, data: or private hosts.
+          if (typeof v !== 'string' || !isPublicHttpUrl(v)) throw badRequest(`"${prop}" must be a library asset or a public http(s) URL`);
+        }
         try {
           return r.validate ? r.validate(input.template, merged) : merged;
         } catch (err) {

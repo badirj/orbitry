@@ -23,6 +23,7 @@ const core = createCore({
   secretKey: env.secretKey,
   publicUrl: env.publicUrl,
   allowSignup: env.allowSignup,
+  allowPrivateHosts: env.allowPrivateHosts,
 });
 
 const app = createApp(core, { secureCookies: env.publicUrl.startsWith('https://') });

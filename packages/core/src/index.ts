@@ -7,6 +7,7 @@ import { diskStorage, type Storage } from './storage';
 import type { VideoRenderer } from './video';
 import { videosService } from './services/videos';
 import { attributionService } from './services/attribution';
+import { guardedFetch } from './net';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
@@ -47,6 +48,8 @@ export interface CoreOptions {
   storage?: Storage;
   maxUploadBytes?: number;
   videoRenderer?: VideoRenderer | null;
+  /** Let connectors reach private/LAN hosts (self-hosted analytics on the same network). Default false. */
+  allowPrivateHosts?: boolean;
 }
 
 export function createCore(opts: CoreOptions) {
@@ -56,6 +59,7 @@ export function createCore(opts: CoreOptions) {
     registry: opts.registry ?? defaultRegistry,
     logger: opts.logger ?? consoleLogger,
     fetch: opts.fetch ?? globalThis.fetch,
+    connectorFetch: guardedFetch(opts.fetch ?? globalThis.fetch, opts.allowPrivateHosts ?? false),
     publicUrl: opts.publicUrl ?? 'http://localhost:4000',
     allowSignup: opts.allowSignup ?? false,
     storage: opts.storage ?? diskStorage('.data/assets'),

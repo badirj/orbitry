@@ -144,6 +144,8 @@ export function createApp(core: Core, opts: AppOptions = {}) {
 
   // ---------- Public: MMP-lite (in-app SDK, links, SKAdNetwork) ----------
   const sdkLimiter = createLimiter(120, 60_000);
+  // Generous: carrier NAT puts many phones behind one IP. Caps junk rows, not real traffic.
+  const publicLimiter = createLimiter(300, 60_000);
   app.use('/sdk/*', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], allowHeaders: ['content-type'] }));
   app.post('/sdk/v1/install', async (c) => {
     if (!sdkLimiter(clientIp(c))) return c.json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429);
@@ -156,6 +158,7 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   });
   app.post('/.well-known/skadnetwork/report-attribution/', async (c) => {
     // Apple retries anything but 200 for days: acknowledge even what we cannot use.
+    if (!publicLimiter(`skan:${clientIp(c)}`)) return c.body(null, 429);
     const body = await c.req.json().catch(() => null);
     if (body && typeof body === 'object') await core.attribution.recordSkanPostback(body as Record<string, unknown>);
     return c.body(null, 200);
@@ -163,6 +166,7 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   app.get('/.well-known/apple-app-site-association', async (c) => c.json(await core.attribution.appleAppSiteAssociation()));
   app.get('/.well-known/assetlinks.json', async (c) => c.json(await core.attribution.assetLinks()));
   app.get('/l/:slug', async (c) => {
+    if (!publicLimiter(`link:${clientIp(c)}`)) return c.text('Too many requests', 429);
     const to = await core.attribution.click(c.req.param('slug'), c.req.header('user-agent') ?? '');
     if (!to) return c.text('Link not found', 404);
     c.header('cache-control', 'no-store');

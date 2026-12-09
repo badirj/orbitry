@@ -12,7 +12,7 @@ if (!url || !secretKey) {
 
 const handle = createDb({ url });
 await handle.migrate();
-const core = createCore({ db: handle.db, secretKey });
+const core = createCore({ db: handle.db, secretKey, allowPrivateHosts: process.env.ORBITRY_ALLOW_PRIVATE_HOSTS === 'true' });
 const scheduler = startScheduler(core, { intervalMinutes: Number(process.env.SYNC_INTERVAL_MINUTES ?? 60) });
 console.log('[orbitry] worker started');
 

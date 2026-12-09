@@ -113,7 +113,7 @@ export function syncService(ctx: CoreContext) {
         credentials,
         config,
         range: { from, to },
-        fetch: ctx.fetch,
+        fetch: ctx.connectorFetch,
         logger: ctx.logger,
       });
       const written = await writeMetricPoints(db, row.workspaceId, row.appId, connector.id, result.metrics);

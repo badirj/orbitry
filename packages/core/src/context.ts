@@ -11,6 +11,8 @@ export interface CoreContext {
   registry: ConnectorRegistry;
   logger: Logger;
   fetch: typeof fetch;
+  /** fetch for connectors: blocks private hosts unless allowed. */
+  connectorFetch: typeof fetch;
   publicUrl: string;
   allowSignup: boolean;
   storage: Storage;

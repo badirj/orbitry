@@ -1,7 +1,7 @@
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
 import { utcDay } from '@orbitry/connector-sdk';
 import { tables } from '@orbitry/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { canAccessApp, requireScope, type Actor } from '../actor';
 import type { CoreContext } from '../context';
@@ -121,6 +121,22 @@ export function attributionService(ctx: CoreContext) {
     return null;
   }
 
+  /**
+   * Which workspace gets a postback for an App Store id. Anyone can type an App Store id, so when several
+   * apps claim it, only one with a working App Store Connect connection (credentials that can see it) wins;
+   * if that is still ambiguous the postback stays unassigned.
+   */
+  async function skanOwner(appStoreId: string) {
+    const candidates = await db.select().from(t.apps).where(eq(t.apps.iosAppStoreId, appStoreId));
+    if (candidates.length <= 1) return candidates[0];
+    const proven = await db
+      .selectDistinct({ appId: t.connections.appId })
+      .from(t.connections)
+      .where(and(eq(t.connections.provider, 'app-store-connect'), eq(t.connections.status, 'active'), isNotNull(t.connections.lastSyncedAt)));
+    const owners = candidates.filter((a) => proven.some((p) => p.appId === a.id));
+    return owners.length === 1 ? owners[0] : undefined;
+  }
+
   async function appFor(ingestKey: string) {
     const [app] = await db.select().from(t.apps).where(eq(t.apps.ingestKey, ingestKey));
     if (!app) throw unauthorized('Unknown ingest key');
@@ -147,17 +163,23 @@ export function attributionService(ctx: CoreContext) {
       let clickId: string | null = null;
       let deepLinkPath: string | null = null;
       let attribution: Record<string, unknown> = {};
+      const id = newId('ins');
 
       if (input.platform === 'android' && input.installReferrer) {
         const ref = parseReferrer(input.installReferrer);
         attribution = { referrer: input.installReferrer };
-        const [click] = ref.clickId
+        const [found] = ref.clickId
           ? await db
               .select({ click: t.linkClicks, link: t.links })
               .from(t.linkClicks)
               .innerJoin(t.links, eq(t.links.id, t.linkClicks.linkId))
-              .where(and(eq(t.linkClicks.id, ref.clickId), eq(t.links.appId, app.id)))
+              .where(and(eq(t.linkClicks.id, ref.clickId), eq(t.links.appId, app.id), isNull(t.linkClicks.installId)))
           : [];
+        // A click attributes one install: claim it atomically so a replayed referrer cannot mint more.
+        const claimed = found
+          ? await db.update(t.linkClicks).set({ installId: id }).where(and(eq(t.linkClicks.id, found.click.id), isNull(t.linkClicks.installId))).returning({ id: t.linkClicks.id })
+          : [];
+        const click = claimed.length ? found : undefined;
         if (click) {
           matchType = 'link_click';
           source = click.link.source;
@@ -186,7 +208,6 @@ export function attributionService(ctx: CoreContext) {
         }
       }
 
-      const id = newId('ins');
       const [row] = await db
         .insert(t.sdkInstalls)
         .values({
@@ -210,7 +231,6 @@ export function attributionService(ctx: CoreContext) {
         const [other] = await db.select().from(t.sdkInstalls).where(and(eq(t.sdkInstalls.appId, app.id), eq(t.sdkInstalls.deviceId, input.deviceId)));
         return { installId: other!.id, firstOpen: false, ...result(other!, null) };
       }
-      if (clickId) await db.update(t.linkClicks).set({ installId: id }).where(eq(t.linkClicks.id, clickId));
       await writeMetricPoints(db, app.workspaceId, app.id, 'orbitry', [
         {
           date: utcDay(new Date()),
@@ -234,7 +254,7 @@ export function attributionService(ctx: CoreContext) {
     async recordSkanPostback(p: Postback) {
       const verified = verifySkanPostback(p);
       const appStoreId = str(p['app-id']);
-      const [app] = appStoreId ? await db.select().from(t.apps).where(eq(t.apps.iosAppStoreId, appStoreId)) : [];
+      const app = appStoreId ? await skanOwner(appStoreId) : undefined;
       const transactionId = str(p['transaction-id']);
       if (!transactionId) return { stored: false };
       const sequenceIndex = Number(p['postback-sequence-index'] ?? 0);
