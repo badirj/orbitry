@@ -142,6 +142,33 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.body(null, 204);
   });
 
+  // ---------- Public: MMP-lite (in-app SDK, links, SKAdNetwork) ----------
+  const sdkLimiter = createLimiter(120, 60_000);
+  app.use('/sdk/*', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], allowHeaders: ['content-type'] }));
+  app.post('/sdk/v1/install', async (c) => {
+    if (!sdkLimiter(clientIp(c))) return c.json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429);
+    return c.json(await core.attribution.recordInstall(await c.req.json()));
+  });
+  app.post('/sdk/v1/open', async (c) => {
+    if (!sdkLimiter(clientIp(c))) return c.json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429);
+    const body = z.object({ ingestKey: z.string(), slug: z.string().max(60), platform: z.enum(['ios', 'android']) }).parse(await c.req.json());
+    return c.json(await core.attribution.resolve(body.ingestKey, body.slug, body.platform));
+  });
+  app.post('/.well-known/skadnetwork/report-attribution/', async (c) => {
+    // Apple retries anything but 200 for days: acknowledge even what we cannot use.
+    const body = await c.req.json().catch(() => null);
+    if (body && typeof body === 'object') await core.attribution.recordSkanPostback(body as Record<string, unknown>);
+    return c.body(null, 200);
+  });
+  app.get('/.well-known/apple-app-site-association', async (c) => c.json(await core.attribution.appleAppSiteAssociation()));
+  app.get('/.well-known/assetlinks.json', async (c) => c.json(await core.attribution.assetLinks()));
+  app.get('/l/:slug', async (c) => {
+    const to = await core.attribution.click(c.req.param('slug'), c.req.header('user-agent') ?? '');
+    if (!to) return c.text('Link not found', 404);
+    c.header('cache-control', 'no-store');
+    return c.redirect(to, 302);
+  });
+
   // ---------- Public: signed media URLs (platforms like Instagram pull media from here) ----------
   app.get('/media/:file', async (c) => {
     const id = c.req.param('file').replace(/\.[a-z0-9]+$/i, '');
@@ -325,6 +352,17 @@ export function createApp(core: Core, opts: AppOptions = {}) {
       201,
     );
   });
+
+  // Attribution: links, SDK setup, installs
+  api.get('/links', async (c) => c.json({ data: await core.attribution.listLinks(c.get('actor'), c.req.query('appId')) }));
+  api.post('/links', async (c) => c.json(await core.attribution.createLink(c.get('actor'), await c.req.json()), 201));
+  api.delete('/links/:id', async (c) => {
+    await core.attribution.removeLink(c.get('actor'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  api.get('/apps/:id/sdk', async (c) => c.json(await core.attribution.sdkConfig(c.get('actor'), c.req.param('id'))));
+  api.post('/apps/:id/sdk/rotate', async (c) => c.json(await core.attribution.sdkConfig(c.get('actor'), c.req.param('id'), true)));
+  api.get('/apps/:id/installs', async (c) => c.json({ data: await core.attribution.installs(c.get('actor'), c.req.param('id')) }));
 
   // Video templates
   api.get('/video/templates', (c) => c.json({ data: core.videos.templates() }));

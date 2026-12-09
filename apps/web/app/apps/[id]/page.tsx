@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
+import { AttributionPanel } from '@/components/AttributionPanel';
 
 interface Overview {
   window: { from: string; to: string; days: number };
@@ -259,6 +260,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
       </div>
 
       {canWrite && <AddConnection appId={id} connectors={connectors} onAdded={loadConnections} />}
+      <AttributionPanel appId={id} canWrite={canWrite} />
       {error && <p className="error">{error}</p>}
     </>
   );

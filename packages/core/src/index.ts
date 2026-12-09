@@ -6,6 +6,7 @@ import { SecretBox } from './crypto';
 import { diskStorage, type Storage } from './storage';
 import type { VideoRenderer } from './video';
 import { videosService } from './services/videos';
+import { attributionService } from './services/attribution';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
@@ -80,6 +81,7 @@ export function createCore(opts: CoreOptions) {
     reviews: reviewsService(ctx),
     content: contentService(ctx),
     videos: videosService(ctx),
+    attribution: attributionService(ctx),
   };
 }
 

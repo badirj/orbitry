@@ -17,6 +17,11 @@ export const appInput = z.object({
     .nullish(),
   androidPackage: z.string().trim().max(200).nullish(),
   iconUrl: z.url().nullish(),
+  iosTeamId: z.string().trim().regex(/^[A-Z0-9]{10}$/, 'Apple team id: 10 letters/digits').nullish(),
+  androidCertSha256: z
+    .array(z.string().trim().toUpperCase().regex(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/, 'SHA-256 fingerprint like AB:CD:…'))
+    .max(5)
+    .optional(),
 });
 export const appPatch = appInput.partial();
 

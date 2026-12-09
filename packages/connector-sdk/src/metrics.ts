@@ -32,6 +32,7 @@ export const METRICS = {
   installs: def('installs', 'flow', 'count', 'First-time installs reported by the stores (the total)'),
   ad_installs: def('ad_installs', 'flow', 'count', 'Installs an ad network attributes to its own campaigns (self-reported)'),
   attributed_installs: def('attributed_installs', 'flow', 'count', 'Installs attributed by an MMP, per media source'),
+  skan_installs: def('skan_installs', 'flow', 'count', 'Verified, winning first SKAdNetwork postbacks (iOS installs from ad networks, delayed by Apple)'),
   redownloads: def('redownloads', 'flow', 'count', 'Store re-downloads by existing users'),
   uninstalls: def('uninstalls', 'flow', 'count', 'Uninstalls reported by the store'),
   product_page_views: def('product_page_views', 'flow', 'count', 'Store product page views'),

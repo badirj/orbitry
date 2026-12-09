@@ -70,6 +70,17 @@ Try `dryRun: true` to see the decision without recording anything. **Rules** ("i
 
 For a local stdio server that reads the database directly: `ORBITRY_API_KEY=orb_... ORBITRY_SECRET_KEY=... npm run mcp:stdio`.
 
+## Install attribution (MMP-lite)
+
+Orbitry can attribute first opens itself, without an outside MMP, advertising ids or fingerprinting:
+
+- **Android:** the Play Install Referrer. Orbitry links (`/l/:slug`) put a click id in it, so the match is exact. Google Ads and UTM sources are read too.
+- **Apple Ads:** the AdServices token, checked with Apple's attribution API.
+- **Other iOS networks:** SKAdNetwork. Apple sends copies of the postbacks to `/.well-known/skadnetwork/report-attribution/`. Orbitry verifies Apple's signature and counts each winning first postback once, as `skan_installs`.
+- **Deep links:** Orbitry serves `apple-app-site-association` and `assetlinks.json`. Links hand the in-app path to the app when it is already installed. On Android, a fresh install also gets the path.
+
+Installs land as `attributed_installs`, grouped by source `orbitry:<source>`. Each app gets a publishable SDK key on its page. The SDKs are in [`sdks/`](sdks/README.md).
+
 ## Video templates (optional)
 
 `@orbitry/video` renders template videos with [Remotion](https://www.remotion.dev): an app promo (hook, features over your screen recording, call to action) and a store-review quote. Each hook or quote variant becomes its own MP4 in the asset library. From there it goes to a post or a new campaign.
@@ -103,6 +114,7 @@ GET/POST /v1/rules                GET /v1/rules/:id/preview
 GET/PATCH /v1/settings            (guardrails, notification webhook)
 GET  /v1/reviews?maxRating=2&unanswered=true
 POST /v1/assets (multipart file)  GET/POST /v1/posts   POST /v1/posts/:id/publish {scheduledAt?}
+GET  /v1/links  POST /v1/links    GET /v1/apps/:id/sdk    GET /v1/apps/:id/installs
 GET  /v1/video/templates          POST /v1/video/renders {template, props, assets, variants}
 GET  /v1/members                  POST /v1/invites
 GET  /v1/audit-log

@@ -86,9 +86,104 @@ export const apps = pgTable(
     iosAppStoreId: text('ios_app_store_id'),
     androidPackage: text('android_package'),
     iconUrl: text('icon_url'),
+    /** Apple developer team id, for universal links (apple-app-site-association). */
+    iosTeamId: text('ios_team_id'),
+    /** SHA-256 signing certificate fingerprints, for Android App Links (assetlinks.json). */
+    androidCertSha256: jsonb('android_cert_sha256').$type<string[]>().notNull().default([]),
+    /** Publishable key the in-app SDK sends. Write-only: it can only report installs for this app. */
+    ingestKey: text('ingest_key'),
     createdAt: createdAt(),
   },
-  (t) => [index('apps_workspace_idx').on(t.workspaceId)],
+  (t) => [index('apps_workspace_idx').on(t.workspaceId), uniqueIndex('apps_ingest_key_idx').on(t.ingestKey)],
+);
+
+/** Tracking links: /l/:slug sends users to the right store and remembers the click. */
+export const links = pgTable(
+  'links',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    /** Who sends the traffic: tiktok_bio, newsletter, influencer_anna... */
+    source: text('source').notNull(),
+    campaign: text('campaign').notNull().default(''),
+    /** In-app path handed to the app on open or after install (Android), e.g. /paywall?offer=summer */
+    deepLinkPath: text('deep_link_path'),
+    /** Where desktop visitors go. Default: the App Store page. */
+    fallbackUrl: text('fallback_url'),
+    clicks: integer('clicks').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('links_slug_idx').on(t.slug), index('links_app_idx').on(t.appId)],
+);
+
+export const linkClicks = pgTable(
+  'link_clicks',
+  {
+    id: text('id').primaryKey(),
+    linkId: text('link_id')
+      .notNull()
+      .references(() => links.id, { onDelete: 'cascade' }),
+    platform: text('platform', { enum: ['ios', 'android', 'other'] }).notNull(),
+    installId: text('install_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('link_clicks_link_idx').on(t.linkId, t.createdAt)],
+);
+
+/** First opens reported by the SDK, with how each was attributed. One row per app and device. */
+export const sdkInstalls = pgTable(
+  'sdk_installs',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    /** IDFV on iOS, App Set ID on Android: never the advertising id. */
+    deviceId: text('device_id').notNull(),
+    platform: text('platform', { enum: ['ios', 'android'] }).notNull(),
+    appVersion: text('app_version'),
+    country: text('country'),
+    matchType: text('match_type', { enum: ['link_click', 'play_referrer', 'apple_ads', 'organic'] }).notNull(),
+    source: text('source').notNull(),
+    campaign: text('campaign').notNull().default(''),
+    clickId: text('click_id'),
+    attribution: jsonb('attribution').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('sdk_installs_device_idx').on(t.appId, t.deviceId)],
+);
+
+/** SKAdNetwork postbacks copied to the developer endpoint by iOS. */
+export const skanPostbacks = pgTable(
+  'skan_postbacks',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    transactionId: text('transaction_id').notNull(),
+    version: text('version').notNull(),
+    adNetworkId: text('ad_network_id').notNull(),
+    /** source-identifier (SKAN 4) or campaign-id (SKAN 3). */
+    sourceId: text('source_id'),
+    fineValue: integer('fine_value'),
+    coarseValue: text('coarse_value'),
+    sequenceIndex: integer('sequence_index').notNull().default(0),
+    redownload: text('redownload', { enum: ['yes', 'no'] }).notNull().default('no'),
+    verified: text('verified', { enum: ['yes', 'no'] }).notNull(),
+    raw: jsonb('raw').$type<Record<string, unknown>>().notNull(),
+    receivedAt: createdAt(),
+  },
+  (t) => [uniqueIndex('skan_postbacks_tx_idx').on(t.transactionId, t.sequenceIndex)],
 );
 
 export const connections = pgTable(
