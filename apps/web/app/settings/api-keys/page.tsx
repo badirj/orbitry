@@ -4,8 +4,11 @@ import { useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
 
-const SCOPES = ['apps:read', 'metrics:read', 'campaigns:read', 'connections:read', 'audit:read', 'apps:write', 'connections:write', 'sync:run'];
-const DEFAULT_SCOPES = new Set(['apps:read', 'metrics:read', 'campaigns:read', 'connections:read']);
+const SCOPES = [
+  'apps:read', 'metrics:read', 'campaigns:read', 'reviews:read', 'content:read', 'connections:read', 'audit:read',
+  'apps:write', 'campaigns:write', 'reviews:write', 'content:write', 'connections:write', 'sync:run',
+];
+const DEFAULT_SCOPES = new Set(['apps:read', 'metrics:read', 'campaigns:read', 'reviews:read', 'content:read', 'connections:read']);
 
 interface Key {
   id: string;

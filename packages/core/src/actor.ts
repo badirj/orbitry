@@ -6,6 +6,10 @@ export const SCOPES = [
   'metrics:read',
   'campaigns:read',
   'campaigns:write',
+  'reviews:read',
+  'reviews:write',
+  'content:read',
+  'content:write',
   'connections:read',
   'connections:write',
   'sync:run',
@@ -13,7 +17,7 @@ export const SCOPES = [
 ] as const;
 export type Scope = (typeof SCOPES)[number];
 
-export const READ_SCOPES: Scope[] = ['apps:read', 'metrics:read', 'campaigns:read', 'connections:read', 'audit:read'];
+export const READ_SCOPES: Scope[] = ['apps:read', 'metrics:read', 'campaigns:read', 'reviews:read', 'content:read', 'connections:read', 'audit:read'];
 
 export type Role = 'owner' | 'admin' | 'member';
 

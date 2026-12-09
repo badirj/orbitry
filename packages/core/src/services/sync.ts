@@ -1,4 +1,4 @@
-import { utcDay, type CampaignRecord, type DateRange } from '@orbitry/connector-sdk';
+import { utcDay, type CampaignRecord, type DateRange, type ReviewRecord } from '@orbitry/connector-sdk';
 import { tables } from '@orbitry/db';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { requireScope, type Actor } from '../actor';
@@ -16,6 +16,47 @@ export function syncService(ctx: CoreContext) {
   const { db } = ctx;
   const audit = auditService(ctx);
   const connections = connectionsService(ctx);
+
+  async function upsertReviews(row: ConnectionRow, provider: string, list: ReviewRecord[]) {
+    const r = tables.reviews;
+    for (let i = 0; i < list.length; i += 500) {
+      await db
+        .insert(r)
+        .values(
+          list.slice(i, i + 500).map((x) => ({
+            id: newId('rev'),
+            workspaceId: row.workspaceId,
+            appId: row.appId!,
+            connectionId: row.id,
+            provider,
+            externalId: x.externalId,
+            rating: Math.round(x.rating),
+            title: x.title ?? null,
+            body: x.body,
+            author: x.author ?? null,
+            territory: x.territory ?? null,
+            language: x.language ?? null,
+            appVersion: x.appVersion ?? null,
+            reviewedAt: new Date(x.createdAt),
+            replyBody: x.reply?.body ?? null,
+            repliedAt: x.reply ? new Date(x.reply.updatedAt ?? x.createdAt) : null,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [r.connectionId, r.externalId],
+          set: {
+            rating: sql`excluded.rating`,
+            title: sql`excluded.title`,
+            body: sql`excluded.body`,
+            appVersion: sql`excluded.app_version`,
+            reviewedAt: sql`excluded.reviewed_at`,
+            replyBody: sql`excluded.reply_body`,
+            repliedAt: sql`excluded.replied_at`,
+            syncedAt: new Date(),
+          },
+        });
+    }
+  }
 
   async function upsertCampaigns(row: ConnectionRow, provider: string, list: CampaignRecord[]) {
     const c = tables.campaigns;
@@ -77,6 +118,7 @@ export function syncService(ctx: CoreContext) {
       });
       const written = await writeMetricPoints(db, row.workspaceId, row.appId, connector.id, result.metrics);
       if (result.campaigns?.length) await upsertCampaigns(row, connector.id, result.campaigns);
+      if (result.reviews?.length) await upsertReviews(row, connector.id, result.reviews);
       await db
         .update(tables.connections)
         .set({ status: 'active', lastSyncedAt: new Date(), lastError: null })

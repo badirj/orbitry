@@ -51,7 +51,30 @@ export interface CampaignRecord {
   updatedAt?: Date | null;
 }
 
+/** A store review. Dates are ISO timestamps. */
+export interface ReviewRecord {
+  externalId: string;
+  rating: number;
+  title?: string | null;
+  body: string;
+  author?: string | null;
+  territory?: string | null;
+  language?: string | null;
+  appVersion?: string | null;
+  createdAt: string;
+  /** The developer reply currently shown in the store, if any. */
+  reply?: { body: string; updatedAt?: string | null } | null;
+}
+
+export interface ReviewActions<C, K> {
+  /** Post or replace the developer reply. */
+  reply(ctx: ActionContext<C, K>, input: { reviewId: string; text: string }): Promise<void>;
+  /** Store limit on reply length. */
+  maxReplyLength: number;
+}
+
 export interface SyncResult {
+  reviews?: ReviewRecord[];
   metrics: MetricPoint[];
   campaigns?: CampaignRecord[];
 }
@@ -120,6 +143,7 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   testConnection?(ctx: Omit<SyncContext<z.infer<CS>, z.infer<KS>>, 'range'>): Promise<void>;
   sync?(ctx: SyncContext<z.infer<CS>, z.infer<KS>>): Promise<SyncResult>;
   campaignActions?: CampaignActions<z.infer<CS>, z.infer<KS>>;
+  reviewActions?: ReviewActions<z.infer<CS>, z.infer<KS>>;
   /** Throw ConnectorAuthError when the webhook is not authentic. */
   handleWebhook?(ctx: WebhookContext<z.infer<CS>, z.infer<KS>>): Promise<WebhookEvent[]>;
 }

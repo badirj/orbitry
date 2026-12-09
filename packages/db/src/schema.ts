@@ -2,6 +2,7 @@ import {
   date,
   doublePrecision,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -274,6 +275,40 @@ export const rules = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('rules_workspace_idx').on(t.workspaceId)],
+);
+
+/** Store reviews (App Store, Google Play) and our reply state. */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => connections.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    externalId: text('external_id').notNull(),
+    rating: integer('rating').notNull(),
+    title: text('title'),
+    body: text('body').notNull(),
+    author: text('author'),
+    territory: text('territory'),
+    language: text('language'),
+    appVersion: text('app_version'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }).notNull(),
+    replyBody: text('reply_body'),
+    repliedAt: timestamp('replied_at', { withTimezone: true }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('reviews_connection_external_idx').on(t.connectionId, t.externalId),
+    index('reviews_app_idx').on(t.appId, t.reviewedAt),
+  ],
 );
 
 /** Raw inbound events (webhooks). The unique index makes redeliveries no-ops. */

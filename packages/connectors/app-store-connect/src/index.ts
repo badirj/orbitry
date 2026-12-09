@@ -8,6 +8,7 @@ import {
   signJwt,
   toNumber,
   type MetricPoint,
+  type ReviewRecord,
 } from '@orbitry/connector-sdk';
 import { z } from 'zod';
 
@@ -22,7 +23,56 @@ const credentialsSchema = z.object({
 const configSchema = z.object({
   vendorNumber: z.string().regex(/^\d+$/).describe('Vendor number shown in Payments and Financial Reports'),
   appleId: z.string().regex(/^\d+$/).describe('Apple ID of the app (numeric, in App Information)'),
+  syncReviews: z.boolean().default(true).describe('Also pull customer reviews (the key needs the Customer Support or App Manager role)'),
 });
+
+interface AscReview {
+  id: string;
+  attributes: { rating: number; title?: string; body?: string; reviewerNickname?: string; createdDate: string; territory?: string };
+  relationships?: { response?: { data?: { id: string } | null } };
+}
+interface AscReviewPage {
+  data: AscReview[];
+  included?: { id: string; type: string; attributes: { responseBody?: string; lastModifiedDate?: string } }[];
+  links?: { next?: string };
+}
+
+/** Map one page of customerReviews (with included responses). Exported for tests. */
+export function mapReviews(page: AscReviewPage): ReviewRecord[] {
+  const responses = new Map((page.included ?? []).filter((x) => x.type === 'customerReviewResponses').map((x) => [x.id, x.attributes]));
+  return page.data.map((r) => {
+    const resp = r.relationships?.response?.data ? responses.get(r.relationships.response.data.id) : undefined;
+    return {
+      externalId: r.id,
+      rating: r.attributes.rating,
+      title: r.attributes.title ?? null,
+      body: r.attributes.body ?? '',
+      author: r.attributes.reviewerNickname ?? null,
+      // ASC territories are ISO alpha-3 (USA, TUR).
+      territory: r.attributes.territory ?? null,
+      createdAt: r.attributes.createdDate,
+      reply: resp?.responseBody ? { body: resp.responseBody, updatedAt: resp.lastModifiedDate ?? null } : null,
+    };
+  });
+}
+
+/** Newest first, stopping once reviews are older than `since`. A 403 (role missing) returns null. */
+async function fetchReviews(f: typeof fetch, token: string, appleId: string, since: string, signal?: AbortSignal) {
+  let url: string | undefined =
+    `${API}/apps/${appleId}/customerReviews?sort=-createdDate&limit=200&include=response`;
+  const out: ReviewRecord[] = [];
+  for (let page = 0; url && page < 20; page++) {
+    const res = await f(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+    if (res.status === 403) return null;
+    if (!res.ok) throw await readError(res, 'App Store Connect reviews');
+    const body = (await res.json()) as AscReviewPage;
+    const mapped = mapReviews(body);
+    out.push(...mapped.filter((r) => r.createdAt.slice(0, 10) >= since));
+    if (mapped.some((r) => r.createdAt.slice(0, 10) < since)) break;
+    url = body.links?.next;
+  }
+  return out;
+}
 
 /** First-time downloads per Apple's product type identifiers (iPhone/universal, universal, iPad, Mac). */
 export const FIRST_TIME = new Set(['1', '1F', '1T', 'F1']);
@@ -100,7 +150,7 @@ export const appStoreConnect = defineConnector({
   name: 'App Store Connect',
   description: 'Daily first-time downloads and redownloads per country from App Store Sales reports.',
   docsUrl: 'https://developer.apple.com/documentation/appstoreconnectapi/download-sales-and-trends-reports',
-  capabilities: ['read:metrics'],
+  capabilities: ['read:metrics', 'read:reviews'],
   scope: 'app',
   // Daily reports are published once a day, usually the next morning (Pacific time).
   lookbackDays: 4,
@@ -108,6 +158,27 @@ export const appStoreConnect = defineConnector({
   minSyncIntervalMinutes: 360,
   credentialsSchema,
   configSchema,
+
+  reviewActions: {
+    maxReplyLength: 5970,
+    async reply({ credentials, fetch: f, signal }, { reviewId, text }) {
+      // Creating a response replaces an existing one.
+      const res = await f(`${API}/customerReviewResponses`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${ascToken(credentials)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          data: {
+            type: 'customerReviewResponses',
+            attributes: { responseBody: text },
+            relationships: { review: { data: { type: 'customerReviews', id: reviewId } } },
+          },
+        }),
+        signal,
+      });
+      if (res.status === 403) throw new ConnectorError('The API key cannot reply to reviews (needs Customer Support or App Manager role).', 403);
+      if (!res.ok) throw await readError(res, 'App Store Connect');
+    },
+  },
 
   async testConnection({ credentials, config, fetch: f, signal }) {
     const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
@@ -131,8 +202,14 @@ export const appStoreConnect = defineConnector({
       }
       metrics.push(...mapSalesReport(tsv, config.appleId, day));
     }
-    logger.info('app-store-connect sync', { days: eachDay(range).length, missing, points: metrics.length });
-    return { metrics };
+    let reviews: ReviewRecord[] | undefined;
+    if (config.syncReviews) {
+      const got = await fetchReviews(f, ascToken(credentials), config.appleId, range.from, signal);
+      if (got === null) logger.warn('app-store-connect: key cannot read reviews (needs Customer Support role); skipping');
+      else reviews = got;
+    }
+    logger.info('app-store-connect sync', { days: eachDay(range).length, missing, points: metrics.length, reviews: reviews?.length });
+    return { metrics, reviews };
   },
 });
 

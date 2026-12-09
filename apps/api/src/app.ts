@@ -273,6 +273,21 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.post('/actions/:id/reject', async (c) => c.json(await core.actions.reject(c.get('actor'), c.req.param('id'), await note(c))));
   api.post('/actions/:id/cancel', async (c) => c.json(await core.actions.cancel(c.get('actor'), c.req.param('id'))));
 
+  // Store reviews
+  api.get('/reviews', async (c) => {
+    const q = c.req.query();
+    return c.json(
+      await core.reviews.list(c.get('actor'), {
+        appId: q.appId,
+        provider: q.provider,
+        maxRating: q.maxRating ? Number(q.maxRating) : undefined,
+        unanswered: q.unanswered === 'true' ? true : undefined,
+        days: q.days ? Number(q.days) : undefined,
+        limit: q.limit ? Number(q.limit) : undefined,
+      }),
+    );
+  });
+
   // Automation rules
   api.get('/rules', async (c) => c.json({ data: await core.rules.list(c.get('actor')) }));
   api.post('/rules', async (c) => c.json(await core.rules.create(c.get('actor'), await c.req.json()), 201));

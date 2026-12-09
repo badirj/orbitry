@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { actorRef, canAccessApp, requireScope, requireUser, type Actor, type Scope } from '../actor';
 import type { CoreContext } from '../context';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../errors';
-import { decideSpendChange, type Decision, type Requester } from '../guardrails';
+import { decidePublishing, decideSpendChange, type Decision, type Requester } from '../guardrails';
 import { newId } from '../ids';
 import { auditService } from './audit';
 import { notifyService } from './notify';
@@ -148,13 +148,56 @@ function campaignHandlers(ctx: CoreContext): ActionHandler[] {
   return [status('campaign.pause'), status('campaign.resume'), budget];
 }
 
+function reviewHandlers(ctx: CoreContext): ActionHandler[] {
+  const settings = settingsService(ctx);
+  const r = tables.reviews;
+  return [
+    {
+      kind: 'review.reply',
+      scope: 'reviews:write',
+      async prepare(actor, raw, requester) {
+        const p = z.object({ reviewId: z.string(), text: z.string().trim().min(1) }).parse(raw);
+        const [row] = await ctx.db.select().from(r).where(and(eq(r.id, p.reviewId), eq(r.workspaceId, actor.workspaceId)));
+        if (!row || !canAccessApp(actor, row.appId)) throw notFound('Review');
+        const connector = ctx.registry.get(row.provider);
+        const actions = connector?.reviewActions;
+        if (!actions) throw badRequest(`${connector?.name ?? row.provider} does not support review replies`);
+        if (p.text.length > actions.maxReplyLength) {
+          throw badRequest(`${connector!.name} replies are limited to ${actions.maxReplyLength} characters (got ${p.text.length})`);
+        }
+        const decision = decidePublishing(await settings.guardrails(actor.workspaceId), requester);
+        if (row.replyBody) decision.notes.push('Replaces the existing reply');
+        return {
+          appId: row.appId,
+          connectionId: row.connectionId,
+          targetType: 'review',
+          targetId: row.id,
+          params: { reviewId: row.id, text: p.text },
+          diff: { reply: [row.replyBody, p.text] },
+          decision,
+          summary: `Reply to ${row.rating}★ ${connector!.name} review "${(row.title || row.body).slice(0, 60)}"`,
+        };
+      },
+      async execute(req) {
+        const [row] = await ctx.db.select().from(r).where(eq(r.id, req.targetId!));
+        if (!row) throw notFound('Review');
+        const { connector, actionCtx } = await loadConnection(ctx, row.connectionId);
+        const text = String(req.params.text);
+        await connector.reviewActions!.reply(actionCtx, { reviewId: row.externalId, text });
+        await ctx.db.update(r).set({ replyBody: text, repliedAt: new Date() }).where(eq(r.id, row.id));
+        return { replied: true };
+      },
+    },
+  ];
+}
+
 export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] = []) {
   const { db } = ctx;
   const audit = auditService(ctx);
   const notify = notifyService(ctx);
   const settings = settingsService(ctx);
   const handlers = new Map<string, ActionHandler>();
-  for (const h of [...campaignHandlers(ctx), ...extraHandlers]) handlers.set(h.kind, h);
+  for (const h of [...campaignHandlers(ctx), ...reviewHandlers(ctx), ...extraHandlers]) handlers.set(h.kind, h);
   const a = tables.actionRequests;
 
   function handlerOf(kind: string) {
@@ -315,7 +358,7 @@ export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] 
 
     async list(actor: Actor, raw: z.input<typeof listInput> = {}) {
       const q = listInput.parse(raw);
-      if (!['campaigns:read', 'campaigns:write', 'audit:read'].some((s) => requireScopeSoft(actor, s as Scope))) {
+      if (!['campaigns:read', 'campaigns:write', 'reviews:read', 'content:read', 'audit:read'].some((s) => requireScopeSoft(actor, s as Scope))) {
         throw forbidden('Missing scope: campaigns:read');
       }
       const where = [eq(a.workspaceId, actor.workspaceId)];

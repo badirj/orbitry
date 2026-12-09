@@ -233,7 +233,23 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
     );
   }
 
-  if (can('campaigns:read') || can('campaigns:write')) {
+  if (can('campaigns:read') || can('reviews:read') || can('content:read')) {
+    server.registerTool(
+      'list_action_requests',
+      {
+        title: 'List action requests',
+        description: 'Writes requested by agents, rules and people, with status (pending, executed, rejected, failed...), diff and guardrail notes.',
+        inputSchema: {
+          status: z.array(z.enum(['pending', 'approved', 'rejected', 'executing', 'executed', 'failed', 'expired', 'canceled'])).optional(),
+          limit: z.number().int().min(1).max(200).default(20),
+        },
+        annotations: readOnly,
+      },
+      run(async (a) => core.actions.list(actor, a)),
+    );
+  }
+
+  if (can('campaigns:read')) {
     server.registerTool(
       'list_rules',
       { title: 'List automation rules', description: 'Automation rules with their condition, action and cooldown.', annotations: readOnly },
@@ -249,18 +265,39 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
       },
       run(async (a) => core.rules.preview(actor, a.ruleId)),
     );
+  }
+
+  if (can('reviews:read')) {
     server.registerTool(
-      'list_action_requests',
+      'list_reviews',
       {
-        title: 'List action requests',
-        description: 'Writes requested by agents, rules and people, with status (pending, executed, rejected, failed...), diff and guardrail notes.',
+        title: 'List store reviews',
+        description: 'App Store and Google Play reviews (synced with the store connections), newest first, with a rating summary. Google Play only exposes the last 7 days of reviews.',
         inputSchema: {
-          status: z.array(z.enum(['pending', 'approved', 'rejected', 'executing', 'executed', 'failed', 'expired', 'canceled'])).optional(),
-          limit: z.number().int().min(1).max(200).default(20),
+          appId: z.string().optional(),
+          provider: z.enum(['app-store-connect', 'google-play']).optional(),
+          maxRating: z.number().int().min(1).max(5).optional().describe('e.g. 2 for 1-2 star reviews'),
+          unanswered: z.boolean().optional(),
+          days: z.number().int().min(1).max(365).default(30),
+          limit: z.number().int().min(1).max(200).default(30),
         },
         annotations: readOnly,
       },
-      run(async (a) => core.actions.list(actor, a)),
+      run(async (a) => core.reviews.list(actor, a)),
+    );
+  }
+
+  if (can('reviews:write')) {
+    server.registerTool(
+      'reply_to_review',
+      {
+        title: 'Reply to a store review',
+        description:
+          'Propose a public developer reply (review id from list_reviews). By default a human approves it before it is posted. Google Play limits replies to 350 characters. Be specific, polite, never promise refunds or features you are not sure about.',
+        inputSchema: { reviewId: z.string(), text: z.string().min(1), reason: z.string().optional() },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      },
+      run(async (a) => core.actions.propose(actor, { kind: 'review.reply', params: { reviewId: a.reviewId, text: a.text }, reason: a.reason })),
     );
   }
 

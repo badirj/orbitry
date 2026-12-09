@@ -13,6 +13,7 @@ import { connectionsService } from './services/connections';
 import { membersService } from './services/members';
 import { metricsService } from './services/metrics';
 import { notifyService } from './services/notify';
+import { reviewsService } from './services/reviews';
 import { rulesService } from './services/rules';
 import { settingsService } from './services/settings';
 import { syncService } from './services/sync';
@@ -64,6 +65,7 @@ export function createCore(opts: CoreOptions) {
     notify: notifyService(ctx),
     actions: actionsService(ctx),
     rules: rulesService(ctx),
+    reviews: reviewsService(ctx),
   };
 }
 

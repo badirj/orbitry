@@ -7,10 +7,12 @@ import {
   signJwt,
   toNumber,
   type MetricPoint,
+  type ReviewRecord,
 } from '@orbitry/connector-sdk';
 import { z } from 'zod';
 
-const SCOPE = 'https://www.googleapis.com/auth/devstorage.read_only';
+const SCOPE = 'https://www.googleapis.com/auth/devstorage.read_only https://www.googleapis.com/auth/androidpublisher';
+const PUBLISHER = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 
 const serviceAccount = z.object({
   client_email: z.string().email(),
@@ -32,7 +34,58 @@ const configSchema = z.object({
     .pipe(z.string().regex(/^pubsite_prod_[a-z_0-9]+$/, 'Looks like pubsite_prod_rev_0123456789… (Play Console > Download reports > Copy Cloud Storage URI)'))
     .describe('Cloud Storage bucket of your Play Console reports, e.g. pubsite_prod_rev_01234567890123456789'),
   packageName: z.string().regex(/^[a-zA-Z][\w]*(\.[a-zA-Z_][\w]*)+$/).describe('Android package name, e.g. com.example.app'),
+  syncReviews: z.boolean().default(true).describe('Also pull reviews with text from the last 7 days (the Play API only keeps a week). Needs "Reply to reviews" permission'),
 });
+
+interface PlayTime { seconds?: string }
+interface PlayReview {
+  reviewId: string;
+  authorName?: string;
+  comments?: {
+    userComment?: { text?: string; lastModified?: PlayTime; starRating?: number; reviewerLanguage?: string; appVersionName?: string };
+    developerComment?: { text?: string; lastModified?: PlayTime };
+  }[];
+}
+const iso = (t?: PlayTime) => (t?.seconds ? new Date(Number(t.seconds) * 1000).toISOString() : null);
+
+/** Map androidpublisher reviews. Exported for tests. */
+export function mapPlayReviews(list: PlayReview[]): ReviewRecord[] {
+  const out: ReviewRecord[] = [];
+  for (const r of list) {
+    const user = r.comments?.find((c) => c.userComment)?.userComment;
+    const dev = r.comments?.find((c) => c.developerComment)?.developerComment;
+    if (!user) continue;
+    out.push({
+      externalId: r.reviewId,
+      rating: user.starRating ?? 0,
+      body: (user.text ?? '').trim(),
+      author: r.authorName ?? null,
+      language: user.reviewerLanguage ?? null,
+      appVersion: user.appVersionName ?? null,
+      createdAt: iso(user.lastModified) ?? new Date().toISOString(),
+      reply: dev?.text ? { body: dev.text, updatedAt: iso(dev.lastModified) } : null,
+    });
+  }
+  return out;
+}
+
+async function fetchPlayReviews(f: typeof fetch, token: string, pkg: string, signal?: AbortSignal) {
+  const out: ReviewRecord[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const url = new URL(`${PUBLISHER}/${pkg}/reviews`);
+    url.searchParams.set('maxResults', '100');
+    if (pageToken) url.searchParams.set('token', pageToken);
+    const res = await f(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+    if (res.status === 403 || res.status === 401) return null;
+    if (!res.ok) throw await readError(res, 'Google Play reviews');
+    const body = (await res.json()) as { reviews?: PlayReview[]; tokenPagination?: { nextPageToken?: string } };
+    out.push(...mapPlayReviews(body.reviews ?? []));
+    pageToken = body.tokenPagination?.nextPageToken;
+    if (!pageToken) break;
+  }
+  return out;
+}
 
 export function parseServiceAccount(json: string) {
   let raw: unknown;
@@ -123,7 +176,7 @@ export const googlePlay = defineConnector({
   name: 'Google Play',
   description: 'Daily installs and uninstalls per country from the Play Console statistics exports in Cloud Storage.',
   docsUrl: 'https://support.google.com/googleplay/android-developer/answer/6135870',
-  capabilities: ['read:metrics'],
+  capabilities: ['read:metrics', 'read:reviews'],
   scope: 'app',
   // Play updates the monthly files once a day, a few days behind.
   lookbackDays: 5,
@@ -131,6 +184,21 @@ export const googlePlay = defineConnector({
   minSyncIntervalMinutes: 720,
   credentialsSchema,
   configSchema,
+
+  reviewActions: {
+    maxReplyLength: 350,
+    async reply({ credentials, config, fetch: f, signal }, { reviewId, text }) {
+      const token = await accessToken(f, credentials.serviceAccountJson, signal);
+      const res = await f(`${PUBLISHER}/${config.packageName}/reviews/${encodeURIComponent(reviewId)}:reply`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ replyText: text }),
+        signal,
+      });
+      if (res.status === 403) throw new ConnectorError('The service account lacks the "Reply to reviews" permission in Play Console.', 403);
+      if (!res.ok) throw await readError(res, 'Google Play');
+    },
+  },
 
   async testConnection({ credentials, config, fetch: f, signal }) {
     const token = await accessToken(f, credentials.serviceAccountJson, signal);
@@ -153,7 +221,13 @@ export const googlePlay = defineConnector({
       }
       metrics.push(...mapInstallsCsv(csv, range.from, range.to));
     }
-    return { metrics };
+    let reviews: ReviewRecord[] | undefined;
+    if (config.syncReviews) {
+      const got = await fetchPlayReviews(f, token, config.packageName, signal);
+      if (got === null) logger.warn('google-play: service account cannot read reviews; skipping');
+      else reviews = got;
+    }
+    return { metrics, reviews };
   },
 });
 
