@@ -53,6 +53,8 @@ Any MCP client that speaks Streamable HTTP works. A key only sees the tools its 
 | `list_action_requests` | `campaigns:read`, `reviews:read` or `content:read` |
 | `list_reviews` / `reply_to_review` | `reviews:read` / `reviews:write` |
 | `list_assets`, `list_posts` / `create_post`, `publish_post` | `content:read` / `content:write` |
+| `list_video_templates`, `list_video_renders` / `render_video` | `content:read` / `content:write` |
+| `create_campaign` | `campaigns:write` |
 
 Keys can also be limited to specific apps. Every write is recorded in the audit log.
 
@@ -67,6 +69,19 @@ Agents never change a platform directly. Every write (pause, resume, budget, rev
 Try `dryRun: true` to see the decision without recording anything. **Rules** ("if CPI > $4 over 3 days with $20+ spend, pause") run hourly after syncs and use the same path. Approval requests, failures and rule alerts can go to a Slack-compatible webhook.
 
 For a local stdio server that reads the database directly: `ORBITRY_API_KEY=orb_... ORBITRY_SECRET_KEY=... npm run mcp:stdio`.
+
+## Video templates (optional)
+
+`@orbitry/video` renders template videos with [Remotion](https://www.remotion.dev): an app promo (hook, features over your screen recording, call to action) and a store-review quote. Each hook or quote variant becomes its own MP4 in the asset library. From there it goes to a post or a new campaign.
+
+It is **off by default** because Remotion is not open source. It is free for individuals and companies of up to 3 people; larger companies need a [Remotion company license](https://www.remotion.dev/license). To turn it on:
+
+```bash
+ORBITRY_VIDEO=remotion npm run dev   # the first render downloads Chrome Headless Shell (~130 MB)
+npm run video:smoke                  # renders both templates to .data/renders
+```
+
+Renders run one at a time in the API process. Library media reaches the renderer through signed URLs, so `ORBITRY_PUBLIC_URL` must be reachable from the server itself.
 
 ## REST API
 
@@ -88,6 +103,7 @@ GET/POST /v1/rules                GET /v1/rules/:id/preview
 GET/PATCH /v1/settings            (guardrails, notification webhook)
 GET  /v1/reviews?maxRating=2&unanswered=true
 POST /v1/assets (multipart file)  GET/POST /v1/posts   POST /v1/posts/:id/publish {scheduledAt?}
+GET  /v1/video/templates          POST /v1/video/renders {template, props, assets, variants}
 GET  /v1/members                  POST /v1/invites
 GET  /v1/audit-log
 POST /webhooks/:connectionId      (inbound, authenticated by the connector)

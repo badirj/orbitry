@@ -18,9 +18,10 @@
     "worker": "npm run start -w @orbitry/worker",
     "mcp:stdio": "npm run stdio -w @orbitry/mcp",
     "db:generate": "npm run generate -w @orbitry/db",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p packages/video/tsconfig.json --noEmit",
     "test": "vitest run",
-    "build:web": "npm run build -w @orbitry/web"
+    "build:web": "npm run build -w @orbitry/web",
+    "video:smoke": "tsx scripts/video-smoke.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

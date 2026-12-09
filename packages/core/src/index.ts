@@ -4,6 +4,8 @@ import { defaultRegistry, type ConnectorRegistry } from '@orbitry/registry';
 import { consoleLogger, type CoreContext } from './context';
 import { SecretBox } from './crypto';
 import { diskStorage, type Storage } from './storage';
+import type { VideoRenderer } from './video';
+import { videosService } from './services/videos';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
@@ -26,6 +28,7 @@ export * from './errors';
 export { SecretBox, hashPassword, verifyPassword, sha256 } from './crypto';
 export { newId } from './ids';
 export { diskStorage, memoryStorage, type Storage } from './storage';
+export type { VideoRenderer, VideoTemplateInfo } from './video';
 export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
@@ -42,6 +45,7 @@ export interface CoreOptions {
   allowSignup?: boolean;
   storage?: Storage;
   maxUploadBytes?: number;
+  videoRenderer?: VideoRenderer | null;
 }
 
 export function createCore(opts: CoreOptions) {
@@ -55,6 +59,7 @@ export function createCore(opts: CoreOptions) {
     allowSignup: opts.allowSignup ?? false,
     storage: opts.storage ?? diskStorage('.data/assets'),
     maxUploadBytes: opts.maxUploadBytes ?? 256 * 1024 * 1024,
+    videoRenderer: opts.videoRenderer ?? null,
   };
   return {
     ctx,
@@ -74,6 +79,7 @@ export function createCore(opts: CoreOptions) {
     rules: rulesService(ctx),
     reviews: reviewsService(ctx),
     content: contentService(ctx),
+    videos: videosService(ctx),
   };
 }
 

@@ -331,6 +331,11 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
       run(async (a) => core.content.listAssets(actor, a.appId)),
     );
     server.registerTool(
+      'list_video_renders',
+      { title: 'List video renders', description: 'Template renders with status, progress and the resulting asset id.', annotations: readOnly },
+      run(async () => core.videos.list(actor)),
+    );
+    server.registerTool(
       'list_posts',
       {
         title: 'List posts',
@@ -344,6 +349,32 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
 
   if (can('content:write')) {
     const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
+    server.registerTool(
+      'list_video_templates',
+      {
+        title: 'List video templates',
+        description: 'Template videos this server can render (props JSON schema, and which props take a library asset). Empty when rendering is not enabled.',
+        annotations: readOnly,
+      },
+      run(async () => core.videos.templates()),
+    );
+    server.registerTool(
+      'render_video',
+      {
+        title: 'Render template videos',
+        description:
+          'Render one video per variant from a template (e.g. 3 hooks to A/B test). Renders run in the background; finished videos appear in list_assets and can go into create_post or create_campaign. Check progress with list_video_renders.',
+        inputSchema: {
+          template: z.string(),
+          appId: z.string().optional(),
+          props: z.record(z.string(), z.unknown()).describe('Template props, see list_video_templates'),
+          assets: z.record(z.string(), z.string()).default({}).describe('Asset-backed props: { "mediaUrl": "ast_..." }'),
+          variants: z.array(z.record(z.string(), z.unknown())).max(10).default([]),
+        },
+        annotations: write,
+      },
+      run(async (a) => core.videos.render(actor, a)),
+    );
     server.registerTool(
       'create_post',
       {

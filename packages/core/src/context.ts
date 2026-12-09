@@ -3,6 +3,7 @@ import type { Database } from '@orbitry/db';
 import type { ConnectorRegistry } from '@orbitry/registry';
 import type { SecretBox } from './crypto';
 import type { Storage } from './storage';
+import type { VideoRenderer } from './video';
 
 export interface CoreContext {
   db: Database;
@@ -15,6 +16,8 @@ export interface CoreContext {
   storage: Storage;
   /** Largest accepted upload in bytes. */
   maxUploadBytes: number;
+  /** Optional video engine (e.g. @orbitry/video). */
+  videoRenderer: VideoRenderer | null;
 }
 
 export const consoleLogger: Logger = {

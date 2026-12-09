@@ -1,0 +1,22 @@
+{
+  "name": "@orbitry/video",
+  "version": "0.1.0",
+  "description": "Optional video templates for Orbitry, rendered with Remotion. Remotion has its own license: free for individuals and companies of up to 3 people, a company license otherwise (https://remotion.dev/license).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./templates": "./src/templates.ts"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "4.0.549",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0"
+  }
+}

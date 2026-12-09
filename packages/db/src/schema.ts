@@ -375,6 +375,28 @@ export const postTargets = pgTable(
   (t) => [uniqueIndex('post_targets_post_connection_idx').on(t.postId, t.connectionId)],
 );
 
+/** Template video renders. Output lands in assets. */
+export const videoRenders = pgTable(
+  'video_renders',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'set null' }),
+    template: text('template').notNull(),
+    props: jsonb('props').$type<Record<string, unknown>>().notNull(),
+    status: text('status', { enum: ['queued', 'rendering', 'done', 'failed'] }).notNull(),
+    progress: doublePrecision('progress').notNull().default(0),
+    assetId: text('asset_id').references(() => assets.id, { onDelete: 'set null' }),
+    error: text('error'),
+    createdBy: text('created_by'),
+    createdAt: createdAt(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('video_renders_ws_idx').on(t.workspaceId, t.createdAt)],
+);
+
 /** Raw inbound events (webhooks). The unique index makes redeliveries no-ops. */
 export const rawEvents = pgTable(
   'raw_events',

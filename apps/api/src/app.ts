@@ -326,6 +326,12 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     );
   });
 
+  // Video templates
+  api.get('/video/templates', (c) => c.json({ data: core.videos.templates() }));
+  api.get('/video/renders', async (c) => c.json({ data: await core.videos.list(c.get('actor'), { status: list(c.req.query('status')) }) }));
+  api.post('/video/renders', async (c) => c.json({ data: await core.videos.render(c.get('actor'), await c.req.json()) }, 202));
+  api.get('/video/renders/:id', async (c) => c.json(await core.videos.get(c.get('actor'), c.req.param('id'))));
+
   // Store reviews
   api.get('/reviews', async (c) => {
     const q = c.req.query();

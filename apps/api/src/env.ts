@@ -32,6 +32,8 @@ export function loadEnv() {
     publicUrl: process.env.ORBITRY_PUBLIC_URL || `http://localhost:${port}`,
     allowSignup: bool(process.env.ORBITRY_ALLOW_SIGNUP, false),
     embeddedWorker: bool(process.env.ORBITRY_EMBEDDED_WORKER, true),
+    /** 'remotion' to enable template video rendering (needs @orbitry/video). */
+    video: process.env.ORBITRY_VIDEO || '',
     syncIntervalMinutes: Number(process.env.SYNC_INTERVAL_MINUTES ?? 60),
   };
 }

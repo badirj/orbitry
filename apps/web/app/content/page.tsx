@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
+import { VideoStudio } from '@/components/VideoStudio';
 
 interface Asset { id: string; name: string; kind: 'video' | 'image'; size: number; createdAt: string }
 interface Target { id: string; provider: string; connectionId: string; status: string; url: string | null; error: string | null }
@@ -91,6 +92,13 @@ function Content({ canWrite }: { canWrite: boolean }) {
       <h1>Content</h1>
       <p className="muted">Upload a video once, publish it to YouTube, Instagram, TikTok and anything Postiz reaches.</p>
       {msg && <p className="muted">{msg}</p>}
+
+      {canWrite && (
+        <>
+          <h2>Generate videos</h2>
+          <VideoStudio assets={assets} onDone={() => load().catch(() => {})} />
+        </>
+      )}
 
       <h2>Posts</h2>
       <div className="list">
