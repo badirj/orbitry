@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from '../errors';
 import { decidePublishing, decideSpendChange, type Decision, type Requester } from '../guardrails';
 import { newId } from '../ids';
 import { auditService } from './audit';
+import { contentHandlers } from './content';
 import { notifyService } from './notify';
 import { settingsService } from './settings';
 
@@ -50,14 +51,22 @@ export async function loadConnection(ctx: CoreContext, connectionId: string) {
   if (!row) throw notFound('Connection');
   const connector = ctx.registry.get(row.provider) as AnyConnector | undefined;
   if (!connector) throw badRequest(`Unknown connector ${row.provider}`);
+  const stored = ctx.box.decryptJson<Record<string, unknown>>(row.credentialsEnc);
   return {
     row,
     connector,
     actionCtx: {
-      credentials: connector.credentialsSchema.parse(ctx.box.decryptJson(row.credentialsEnc)),
+      credentials: connector.credentialsSchema.parse(stored),
       config: connector.configSchema.parse(row.config),
       fetch: ctx.fetch,
       logger: ctx.logger,
+      async saveCredentials(partial: Record<string, unknown>) {
+        Object.assign(stored, partial);
+        await ctx.db
+          .update(tables.connections)
+          .set({ credentialsEnc: ctx.box.encryptJson(stored) })
+          .where(eq(tables.connections.id, connectionId));
+      },
     },
   };
 }
@@ -192,6 +201,7 @@ function reviewHandlers(ctx: CoreContext): ActionHandler[] {
 }
 
 export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] = []) {
+  extraHandlers = [...contentHandlers(ctx), ...extraHandlers];
   const { db } = ctx;
   const audit = auditService(ctx);
   const notify = notifyService(ctx);

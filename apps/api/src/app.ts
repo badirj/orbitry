@@ -68,13 +68,16 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   });
 
   app.use('*', secureHeaders({ crossOriginResourcePolicy: 'same-site' }));
-  app.use(
-    '*',
-    bodyLimit({
-      maxSize: MAX_BODY,
-      onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is larger than 1 MB' } }, 413),
-    }),
-  );
+  const smallBodies = bodyLimit({
+    maxSize: MAX_BODY,
+    onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is larger than 1 MB' } }, 413),
+  });
+  const uploads = bodyLimit({
+    maxSize: core.ctx.maxUploadBytes + 64 * 1024,
+    onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'File is too large' } }, 413),
+  });
+  // Media uploads get their own (larger) limit; everything else stays small.
+  app.use('*', (c, next) => (c.req.method === 'POST' && c.req.path === '/v1/assets' ? uploads(c, next) : smallBodies(c, next)));
   // CSRF guard for cookie sessions (see CLIENT_HEADER).
   app.use('/v1/*', async (c, next) => {
     const safe = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS';
@@ -137,6 +140,19 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     if (token) await core.auth.logout(token);
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.body(null, 204);
+  });
+
+  // ---------- Public: signed media URLs (platforms like Instagram pull media from here) ----------
+  app.get('/media/:file', async (c) => {
+    const id = c.req.param('file').replace(/.[a-z0-9]+$/i, '');
+    const res = await core.content.serveSigned(id, Number(c.req.query('exp')), c.req.query('sig') ?? '');
+    if (!res) return c.json({ error: { code: 'not_found', message: 'Not found or link expired' } }, 404);
+    return c.body(res.bytes as unknown as ArrayBuffer, 200, {
+      'content-type': res.mimeType,
+      'content-length': String(res.bytes.length),
+      'cache-control': 'private, max-age=3600',
+      'cross-origin-resource-policy': 'cross-origin',
+    });
   });
 
   // ---------- Public: inbound webhooks ----------
@@ -272,6 +288,43 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.post('/actions/:id/approve', async (c) => c.json(await core.actions.approve(c.get('actor'), c.req.param('id'), await note(c))));
   api.post('/actions/:id/reject', async (c) => c.json(await core.actions.reject(c.get('actor'), c.req.param('id'), await note(c))));
   api.post('/actions/:id/cancel', async (c) => c.json(await core.actions.cancel(c.get('actor'), c.req.param('id'))));
+
+  // Content studio
+  api.post('/assets', async (c) => {
+    const form = await c.req.parseBody();
+    const file = form.file;
+    if (!(file instanceof File)) throw new AppError('bad_request', 'Send the file as multipart field "file"');
+    const appId = typeof form.appId === 'string' && form.appId ? form.appId : null;
+    const asset = await core.content.upload(c.get('actor'), { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), appId });
+    return c.json(asset, 201);
+  });
+  api.get('/assets', async (c) => c.json({ data: await core.content.listAssets(c.get('actor'), c.req.query('appId')) }));
+  api.delete('/assets/:id', async (c) => {
+    await core.content.removeAsset(c.get('actor'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  api.get('/posts', async (c) =>
+    c.json({ data: await core.content.listPosts(c.get('actor'), { appId: c.req.query('appId'), status: list(c.req.query('status')) }) }),
+  );
+  api.post('/posts', async (c) => c.json(await core.content.createPost(c.get('actor'), await c.req.json()), 201));
+  api.get('/posts/:id', async (c) => c.json(await core.content.getPost(c.get('actor'), c.req.param('id'))));
+  api.patch('/posts/:id', async (c) => c.json(await core.content.updatePost(c.get('actor'), c.req.param('id'), await c.req.json())));
+  api.delete('/posts/:id', async (c) => {
+    await core.content.removePost(c.get('actor'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  /** Shortcut for POST /v1/actions { kind: 'content.publish' }. */
+  api.post('/posts/:id/publish', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { scheduledAt?: string; reason?: string };
+    return c.json(
+      await core.actions.propose(c.get('actor'), {
+        kind: 'content.publish',
+        params: { postId: c.req.param('id'), scheduledAt: body.scheduledAt },
+        reason: body.reason,
+      }),
+      201,
+    );
+  });
 
   // Store reviews
   api.get('/reviews', async (c) => {

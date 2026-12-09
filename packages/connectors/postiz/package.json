@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-postiz",
+  "version": "0.1.0",
+  "description": "Postiz bridge for Orbitry: hand posts to a Postiz instance (30+ social networks).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

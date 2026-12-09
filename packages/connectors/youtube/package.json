@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-youtube",
+  "version": "0.1.0",
+  "description": "YouTube publisher for Orbitry (Data API v3 resumable uploads).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

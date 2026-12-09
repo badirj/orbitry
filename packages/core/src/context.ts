@@ -2,6 +2,7 @@ import type { Logger } from '@orbitry/connector-sdk';
 import type { Database } from '@orbitry/db';
 import type { ConnectorRegistry } from '@orbitry/registry';
 import type { SecretBox } from './crypto';
+import type { Storage } from './storage';
 
 export interface CoreContext {
   db: Database;
@@ -11,6 +12,9 @@ export interface CoreContext {
   fetch: typeof fetch;
   publicUrl: string;
   allowSignup: boolean;
+  storage: Storage;
+  /** Largest accepted upload in bytes. */
+  maxUploadBytes: number;
 }
 
 export const consoleLogger: Logger = {

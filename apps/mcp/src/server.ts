@@ -301,6 +301,63 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
     );
   }
 
+  if (can('content:read')) {
+    server.registerTool(
+      'list_assets',
+      { title: 'List media assets', description: 'Uploaded videos and images that posts can use (upload happens in the dashboard or POST /v1/assets).', inputSchema: { appId: z.string().optional() }, annotations: readOnly },
+      run(async (a) => core.content.listAssets(actor, a.appId)),
+    );
+    server.registerTool(
+      'list_posts',
+      {
+        title: 'List posts',
+        description: 'Content posts with their per-channel status (pending, processing, published, draft, queued, failed) and links.',
+        inputSchema: { appId: z.string().optional(), status: z.array(z.enum(['draft', 'scheduled', 'publishing', 'published', 'partial', 'failed'])).optional() },
+        annotations: readOnly,
+      },
+      run(async (a) => core.content.listPosts(actor, a)),
+    );
+  }
+
+  if (can('content:write')) {
+    const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
+    server.registerTool(
+      'create_post',
+      {
+        title: 'Draft a post',
+        description:
+          'Create a draft post for one or more publishing connections (YouTube, Instagram, TikTok, Postiz; see list_connections). Nothing is published until publish_post. Instagram/TikTok/YouTube need a video or image asset.',
+        inputSchema: {
+          appId: z.string().optional(),
+          assetId: z.string().optional(),
+          title: z.string().max(200).optional().describe('Used as YouTube title'),
+          caption: z.string().max(5000),
+          connectionIds: z.array(z.string()).min(1),
+        },
+        annotations: write,
+      },
+      run(async (a) =>
+        core.content.createPost(actor, {
+          appId: a.appId,
+          assetId: a.assetId,
+          title: a.title,
+          caption: a.caption,
+          targets: a.connectionIds.map((connectionId) => ({ connectionId })),
+        }),
+      ),
+    );
+    server.registerTool(
+      'publish_post',
+      {
+        title: 'Publish or schedule a post',
+        description: 'Ask to publish a draft now or at scheduledAt (ISO time). By default a human approves agent posts first; check list_action_requests.',
+        inputSchema: { postId: z.string(), scheduledAt: z.string().optional(), reason: z.string().optional() },
+        annotations: write,
+      },
+      run(async (a) => core.actions.propose(actor, { kind: 'content.publish', params: { postId: a.postId, scheduledAt: a.scheduledAt }, reason: a.reason })),
+    );
+  }
+
   if (can('connections:read')) {
     server.registerTool(
       'list_connections',

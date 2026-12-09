@@ -3,6 +3,7 @@ import type { Database } from '@orbitry/db';
 import { defaultRegistry, type ConnectorRegistry } from '@orbitry/registry';
 import { consoleLogger, type CoreContext } from './context';
 import { SecretBox } from './crypto';
+import { diskStorage, type Storage } from './storage';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
@@ -10,6 +11,7 @@ import { auditService } from './services/audit';
 import { authService } from './services/auth';
 import { campaignsService } from './services/campaigns';
 import { connectionsService } from './services/connections';
+import { contentService } from './services/content';
 import { membersService } from './services/members';
 import { metricsService } from './services/metrics';
 import { notifyService } from './services/notify';
@@ -23,6 +25,7 @@ export * from './actor';
 export * from './errors';
 export { SecretBox, hashPassword, verifyPassword, sha256 } from './crypto';
 export { newId } from './ids';
+export { diskStorage, memoryStorage, type Storage } from './storage';
 export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
@@ -37,6 +40,8 @@ export interface CoreOptions {
   fetch?: typeof fetch;
   publicUrl?: string;
   allowSignup?: boolean;
+  storage?: Storage;
+  maxUploadBytes?: number;
 }
 
 export function createCore(opts: CoreOptions) {
@@ -48,6 +53,8 @@ export function createCore(opts: CoreOptions) {
     fetch: opts.fetch ?? globalThis.fetch,
     publicUrl: opts.publicUrl ?? 'http://localhost:4000',
     allowSignup: opts.allowSignup ?? false,
+    storage: opts.storage ?? diskStorage('.data/assets'),
+    maxUploadBytes: opts.maxUploadBytes ?? 256 * 1024 * 1024,
   };
   return {
     ctx,
@@ -66,6 +73,7 @@ export function createCore(opts: CoreOptions) {
     actions: actionsService(ctx),
     rules: rulesService(ctx),
     reviews: reviewsService(ctx),
+    content: contentService(ctx),
   };
 }
 

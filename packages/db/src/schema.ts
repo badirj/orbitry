@@ -311,6 +311,70 @@ export const reviews = pgTable(
   ],
 );
 
+/** Uploaded media (video, images) used in posts. Bytes live in Storage under storage_key. */
+export const assets = pgTable(
+  'assets',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    kind: text('kind', { enum: ['video', 'image'] }).notNull(),
+    size: integer('size').notNull(),
+    sha256: text('sha256').notNull(),
+    storageKey: text('storage_key').notNull(),
+    createdBy: text('created_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('assets_workspace_idx').on(t.workspaceId, t.createdAt)],
+);
+
+/** A piece of content going to one or more channels. */
+export const posts = pgTable(
+  'posts',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id').references(() => assets.id, { onDelete: 'restrict' }),
+    title: text('title'),
+    caption: text('caption').notNull().default(''),
+    status: text('status', { enum: ['draft', 'scheduled', 'publishing', 'published', 'partial', 'failed'] }).notNull(),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+    createdBy: text('created_by'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('posts_due_idx').on(t.status, t.scheduledAt), index('posts_workspace_idx').on(t.workspaceId, t.createdAt)],
+);
+
+export const postTargets = pgTable(
+  'post_targets',
+  {
+    id: text('id').primaryKey(),
+    postId: text('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => connections.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    options: jsonb('options').$type<Record<string, unknown>>().notNull().default({}),
+    status: text('status', { enum: ['pending', 'publishing', 'processing', 'published', 'draft', 'queued', 'failed'] }).notNull(),
+    externalId: text('external_id'),
+    url: text('url'),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('post_targets_post_connection_idx').on(t.postId, t.connectionId)],
+);
+
 /** Raw inbound events (webhooks). The unique index makes redeliveries no-ops. */
 export const rawEvents = pgTable(
   'raw_events',

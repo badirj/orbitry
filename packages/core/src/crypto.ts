@@ -1,4 +1,5 @@
 import {
+  createHmac,
   createCipheriv,
   createDecipheriv,
   createHash,
@@ -55,6 +56,19 @@ export class SecretBox {
         ? Buffer.from(secret, 'base64')
         : createHash('sha256').update(`orbitry:${secret}`).digest();
     this.key = raw;
+  }
+
+  /** HMAC-SHA256 (base64url) with a key derived from the secret, for signed URLs. */
+  sign(value: string): string {
+    return createHmac('sha256', createHash('sha256').update(Buffer.concat([Buffer.from('orbitry:sign:'), this.key])).digest())
+      .update(value)
+      .digest('base64url');
+  }
+
+  verify(value: string, sig: string): boolean {
+    const a = Buffer.from(this.sign(value));
+    const b = Buffer.from(sig);
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 
   encrypt(plaintext: string): string {

@@ -7,6 +7,10 @@ import { googlePlay } from '@orbitry/connector-google-play';
 import { tiktokAds } from '@orbitry/connector-tiktok-ads';
 import { appsflyer } from '@orbitry/connector-appsflyer';
 import { revenuecat } from '@orbitry/connector-revenuecat';
+import { youtube } from '@orbitry/connector-youtube';
+import { instagram } from '@orbitry/connector-instagram';
+import { tiktokContent } from '@orbitry/connector-tiktok-content';
+import { postiz } from '@orbitry/connector-postiz';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
 
@@ -29,6 +33,10 @@ export const builtinConnectors: AnyConnector[] = [
   googlePlay as unknown as AnyConnector,
   tiktokAds as unknown as AnyConnector,
   appsflyer as unknown as AnyConnector,
+  youtube as unknown as AnyConnector,
+  instagram as unknown as AnyConnector,
+  tiktokContent as unknown as AnyConnector,
+  postiz as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);

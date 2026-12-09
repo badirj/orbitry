@@ -1,5 +1,5 @@
 import { createApp } from '@orbitry/api';
-import { createCore, silentLogger } from '@orbitry/core';
+import { createCore, memoryStorage, silentLogger } from '@orbitry/core';
 import { createDb } from '@orbitry/db';
 
 export async function setup(opts: { fetch?: typeof fetch } = {}) {
@@ -11,6 +11,7 @@ export async function setup(opts: { fetch?: typeof fetch } = {}) {
     logger: silentLogger,
     fetch: opts.fetch,
     publicUrl: 'https://orbitry.test',
+    storage: memoryStorage(),
   });
   const app = createApp(core);
   let cookie = '';

@@ -106,6 +106,44 @@ export interface ActionContext<C, K> {
   fetch: typeof fetch;
   logger: Logger;
   signal?: AbortSignal;
+  /** Persist rotated credentials (e.g. a refresh token the platform replaced). Merged into the stored ones. */
+  saveCredentials?(partial: Partial<C>): Promise<void>;
+}
+
+/** A media file handed to a publisher. */
+export interface PublishAsset {
+  name: string;
+  mimeType: string;
+  size: number;
+  kind: 'video' | 'image';
+  /** Short-lived public URL (for platforms that pull media, e.g. Instagram). */
+  url: string;
+  read(): Promise<Uint8Array>;
+}
+
+export interface PublishInput {
+  caption: string;
+  title?: string | null;
+  asset?: PublishAsset | null;
+  /** Per-target options, validated by the publisher's optionsSchema. */
+  options: Record<string, unknown>;
+}
+
+export interface PublishResult {
+  /** published: live; processing: platform still working (checkStatus later);
+   *  draft: sent to the creator's drafts/inbox; queued: accepted by an external scheduler. */
+  status: 'published' | 'processing' | 'draft' | 'queued';
+  externalId: string;
+  url?: string | null;
+}
+
+export type PublishStatus = PublishResult | { status: 'failed'; externalId: string; error: string };
+
+export interface Publisher<C, K> {
+  media: ('video' | 'image' | 'text')[];
+  optionsSchema?: z.ZodType;
+  publish(ctx: ActionContext<C, K>, input: PublishInput): Promise<PublishResult>;
+  checkStatus?(ctx: ActionContext<C, K>, externalId: string): Promise<PublishStatus>;
 }
 
 /**
@@ -144,6 +182,7 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   sync?(ctx: SyncContext<z.infer<CS>, z.infer<KS>>): Promise<SyncResult>;
   campaignActions?: CampaignActions<z.infer<CS>, z.infer<KS>>;
   reviewActions?: ReviewActions<z.infer<CS>, z.infer<KS>>;
+  publisher?: Publisher<z.infer<CS>, z.infer<KS>>;
   /** Throw ConnectorAuthError when the webhook is not authentic. */
   handleWebhook?(ctx: WebhookContext<z.infer<CS>, z.infer<KS>>): Promise<WebhookEvent[]>;
 }
