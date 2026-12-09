@@ -77,6 +77,26 @@ export interface WebhookContext<C, K> {
   logger: Logger;
 }
 
+export interface ActionContext<C, K> {
+  credentials: C;
+  config: K;
+  fetch: typeof fetch;
+  logger: Logger;
+  signal?: AbortSignal;
+}
+
+/**
+ * Writes against an ad network. Orbitry calls these only after guardrails and, when required,
+ * a human approval. Amounts are USD; the connector converts to the account currency.
+ */
+export interface CampaignActions<C, K> {
+  setStatus?(ctx: ActionContext<C, K>, input: { campaignId: string; status: 'active' | 'paused' }): Promise<void>;
+  setDailyBudget?(
+    ctx: ActionContext<C, K>,
+    input: { campaignId: string; dailyBudgetUsd: number },
+  ): Promise<{ dailyBudgetUsd: number; localAmount: number; currency: string }>;
+}
+
 export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extends z.ZodType = z.ZodType> {
   id: string;
   name: string;
@@ -99,6 +119,7 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   /** Validate credentials against the platform. Throw with a readable message on failure. */
   testConnection?(ctx: Omit<SyncContext<z.infer<CS>, z.infer<KS>>, 'range'>): Promise<void>;
   sync?(ctx: SyncContext<z.infer<CS>, z.infer<KS>>): Promise<SyncResult>;
+  campaignActions?: CampaignActions<z.infer<CS>, z.infer<KS>>;
   /** Throw ConnectorAuthError when the webhook is not authentic. */
   handleWebhook?(ctx: WebhookContext<z.infer<CS>, z.infer<KS>>): Promise<WebhookEvent[]>;
 }

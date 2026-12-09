@@ -203,6 +203,56 @@ export const campaigns = pgTable(
   ],
 );
 
+/** Per-workspace settings: guardrails for agent actions and the outbound notification hook. */
+export const workspaceSettings = pgTable('workspace_settings', {
+  workspaceId: text('workspace_id')
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  guardrails: jsonb('guardrails').$type<Record<string, unknown>>().notNull().default({}),
+  /** Encrypted: Slack-compatible incoming webhook URL. */
+  notifyWebhookEnc: text('notify_webhook_enc'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Every write an agent, a rule or a person asks for. Goes through guardrails, then either runs,
+ * waits for a human, or is rejected. The row is the audit trail of the decision and the result.
+ */
+export const actionRequests = pgTable(
+  'action_requests',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id').references(() => connections.id, { onDelete: 'set null' }),
+    kind: text('kind').notNull(),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    params: jsonb('params').$type<Record<string, unknown>>().notNull(),
+    /** Human-readable before/after, e.g. { dailyBudget: [50, 75] } */
+    diff: jsonb('diff').$type<Record<string, [unknown, unknown]>>().notNull().default({}),
+    reason: text('reason'),
+    status: text('status', {
+      enum: ['pending', 'approved', 'rejected', 'executing', 'executed', 'failed', 'expired', 'canceled'],
+    }).notNull(),
+    /** Why guardrails decided what they decided. */
+    policyNotes: jsonb('policy_notes').$type<string[]>().notNull().default([]),
+    requestedByType: text('requested_by_type', { enum: ['user', 'api_key', 'system'] }).notNull(),
+    requestedById: text('requested_by_id'),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+    executedAt: timestamp('executed_at', { withTimezone: true }),
+    result: jsonb('result'),
+    error: text('error'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('action_requests_ws_idx').on(t.workspaceId, t.status, t.createdAt)],
+);
+
 /** Raw inbound events (webhooks). The unique index makes redeliveries no-ops. */
 export const rawEvents = pgTable(
   'raw_events',

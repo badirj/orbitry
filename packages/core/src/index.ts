@@ -3,6 +3,7 @@ import type { Database } from '@orbitry/db';
 import { defaultRegistry, type ConnectorRegistry } from '@orbitry/registry';
 import { consoleLogger, type CoreContext } from './context';
 import { SecretBox } from './crypto';
+import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
 import { auditService } from './services/audit';
@@ -11,6 +12,8 @@ import { campaignsService } from './services/campaigns';
 import { connectionsService } from './services/connections';
 import { membersService } from './services/members';
 import { metricsService } from './services/metrics';
+import { notifyService } from './services/notify';
+import { settingsService } from './services/settings';
 import { syncService } from './services/sync';
 import { webhooksService } from './services/webhooks';
 
@@ -18,6 +21,7 @@ export * from './actor';
 export * from './errors';
 export { SecretBox, hashPassword, verifyPassword, sha256 } from './crypto';
 export { newId } from './ids';
+export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
 export type { SessionInfo } from './services/auth';
@@ -55,6 +59,9 @@ export function createCore(opts: CoreOptions) {
     sync: syncService(ctx),
     webhooks: webhooksService(ctx),
     audit: auditService(ctx),
+    settings: settingsService(ctx),
+    notify: notifyService(ctx),
+    actions: actionsService(ctx),
   };
 }
 

@@ -18,6 +18,8 @@ export function startScheduler(core: Core, opts: SchedulerOptions) {
     if (running || stopped) return;
     running = true;
     try {
+      const expired = await core.actions.expirePending();
+      if (expired) core.ctx.logger.info('expired pending action requests', { expired });
       const results = await core.sync.runDue(opts.intervalMinutes);
       if (results.length) core.ctx.logger.info('scheduled sync finished', { results });
     } catch (err) {

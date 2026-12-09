@@ -5,6 +5,7 @@ export const SCOPES = [
   'apps:write',
   'metrics:read',
   'campaigns:read',
+  'campaigns:write',
   'connections:read',
   'connections:write',
   'sync:run',

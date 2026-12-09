@@ -9,6 +9,7 @@ export const SERVER_INFO = { name: 'orbitry', version: '0.1.0' } as const;
 const INSTRUCTIONS = `Orbitry is the growth control plane for the user's mobile apps.
 Start with list_apps, then get_app_overview for a quick KPI read (revenue, trials, spend, ROAS, MRR), and list_campaigns to see which ad campaigns drive spend and installs.
 Use query_metrics for anything deeper; call list_metrics to see metric names and whether each is a daily flow or a snapshot gauge.
+Writes (pause, resume, budgets, replies, posts) are requests: workspace guardrails run them, queue them for a human, or reject them. Always pass a clear reason; try dryRun first; check list_action_requests for the outcome.
 Dates are UTC days (YYYY-MM-DD). Money is in USD. Numbers come from connected sources (list_connections); if a metric is missing, the source for it is probably not connected yet.`;
 
 function ok(data: unknown): CallToolResult {
@@ -148,6 +149,72 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
         annotations: readOnly,
       },
       run(async (a) => core.campaigns.list(actor, a)),
+    );
+  }
+
+  if (can('campaigns:write')) {
+    const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
+    const reason = z.string().min(3).max(1000).describe('Why: shown to the human who approves it');
+    const dryRun = z.boolean().default(false).describe('Only report what guardrails would decide, change nothing');
+    const propose = (kind: string, params: Record<string, unknown>, r: string, d: boolean) =>
+      core.actions.propose(actor, { kind, params, reason: r, dryRun: d });
+
+    server.registerTool(
+      'pause_campaign',
+      {
+        title: 'Pause a campaign',
+        description: 'Pause an ad campaign (id from list_campaigns). Lowers spend, so guardrails usually run it right away.',
+        inputSchema: { campaignId: z.string(), reason, dryRun },
+        annotations: write,
+      },
+      run(async (a) => propose('campaign.pause', { campaignId: a.campaignId }, a.reason, a.dryRun)),
+    );
+    server.registerTool(
+      'resume_campaign',
+      {
+        title: 'Resume a campaign',
+        description: 'Resume a paused ad campaign. Adds spend: by default this waits for a human approval (status "pending").',
+        inputSchema: { campaignId: z.string(), reason, dryRun },
+        annotations: write,
+      },
+      run(async (a) => propose('campaign.resume', { campaignId: a.campaignId }, a.reason, a.dryRun)),
+    );
+    server.registerTool(
+      'set_campaign_budget',
+      {
+        title: 'Change a daily budget',
+        description:
+          'Set a campaign daily budget in USD. Workspace guardrails cap the budget and the % increase per change; increases from agents wait for approval, decreases run right away. Use dryRun first.',
+        inputSchema: { campaignId: z.string(), dailyBudgetUsd: z.number().positive(), reason, dryRun },
+        annotations: write,
+      },
+      run(async (a) => propose('campaign.set_budget', { campaignId: a.campaignId, dailyBudgetUsd: a.dailyBudgetUsd }, a.reason, a.dryRun)),
+    );
+    server.registerTool(
+      'cancel_action_request',
+      {
+        title: 'Withdraw a pending request',
+        description: 'Cancel a pending action request this key created.',
+        inputSchema: { requestId: z.string() },
+        annotations: write,
+      },
+      run(async (a) => core.actions.cancel(actor, a.requestId)),
+    );
+  }
+
+  if (can('campaigns:read') || can('campaigns:write')) {
+    server.registerTool(
+      'list_action_requests',
+      {
+        title: 'List action requests',
+        description: 'Writes requested by agents, rules and people, with status (pending, executed, rejected, failed...), diff and guardrail notes.',
+        inputSchema: {
+          status: z.array(z.enum(['pending', 'approved', 'rejected', 'executing', 'executed', 'failed', 'expired', 'canceled'])).optional(),
+          limit: z.number().int().min(1).max(200).default(20),
+        },
+        annotations: readOnly,
+      },
+      run(async (a) => core.actions.list(actor, a)),
     );
   }
 

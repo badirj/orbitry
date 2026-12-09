@@ -63,6 +63,20 @@ class TikTokClient {
     }
     return body.data as T;
   }
+
+  async post<T>(path: string, payload: Record<string, unknown>): Promise<T> {
+    const res = await this.f(`${API}${path}`, {
+      method: 'POST',
+      headers: { 'Access-Token': this.token, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: this.signal,
+    });
+    const body = (await res.json().catch(() => null)) as Envelope<T> | null;
+    if (!res.ok || !body || body.code !== 0) {
+      throw new ConnectorError(`TikTok API ${body?.code ?? res.status}: ${body?.message ?? 'request failed'}`, res.ok ? 400 : res.status);
+    }
+    return body.data as T;
+  }
 }
 
 interface ReportRow {
@@ -136,6 +150,27 @@ export const tiktokAds = defineConnector({
   backfillDays: 30,
   credentialsSchema,
   configSchema,
+
+  campaignActions: {
+    async setStatus({ credentials, config, fetch: f, signal }, { campaignId, status }) {
+      await new TikTokClient(f, credentials.accessToken, signal).post('/campaign/status/update/', {
+        advertiser_id: config.advertiserId,
+        campaign_ids: [campaignId],
+        operation_status: status === 'active' ? 'ENABLE' : 'DISABLE',
+      });
+    },
+    async setDailyBudget({ credentials, config, fetch: f, signal }, { campaignId, dailyBudgetUsd }) {
+      const client = new TikTokClient(f, credentials.accessToken, signal);
+      const rate = await currencyRate(client, config);
+      const local = Math.round((dailyBudgetUsd / rate) * 100) / 100;
+      await client.post('/campaign/update/', { advertiser_id: config.advertiserId, campaign_id: campaignId, budget: local });
+      const info = await client.get<{ list?: { currency?: string }[] }>('/advertiser/info/', {
+        advertiser_ids: [config.advertiserId],
+        fields: ['currency'],
+      });
+      return { dailyBudgetUsd: cents(local * rate), localAmount: local, currency: info.list?.[0]?.currency ?? 'USD' };
+    },
+  },
 
   async testConnection({ credentials, config, fetch: f, signal }) {
     await currencyRate(new TikTokClient(f, credentials.accessToken, signal), config);

@@ -41,6 +41,10 @@ export interface AppOptions {
   secureCookies?: boolean;
 }
 
+function requireAdminUser(actor: Actor) {
+  if (actor.type !== 'user' || actor.role === 'member') throw new AppError('forbidden', 'Only owners and admins can do this');
+}
+
 function bearer(c: Context): string | null {
   const h = c.req.header('authorization');
   return h?.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : null;
@@ -255,6 +259,26 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.delete('/api-keys/:id', async (c) => {
     await core.apiKeys.revoke(c.get('actor'), c.req.param('id'));
     return c.body(null, 204);
+  });
+
+  // Action requests (approval queue)
+  api.get('/actions', async (c) => {
+    const status = list(c.req.query('status'));
+    return c.json({ data: await core.actions.list(c.get('actor'), { status: status as never }) });
+  });
+  api.post('/actions', async (c) => c.json(await core.actions.propose(c.get('actor'), await c.req.json()), 201));
+  api.get('/actions/:id', async (c) => c.json(await core.actions.get(c.get('actor'), c.req.param('id'))));
+  const note = async (c: Context) => ((await c.req.json().catch(() => ({}))) as { note?: string }).note;
+  api.post('/actions/:id/approve', async (c) => c.json(await core.actions.approve(c.get('actor'), c.req.param('id'), await note(c))));
+  api.post('/actions/:id/reject', async (c) => c.json(await core.actions.reject(c.get('actor'), c.req.param('id'), await note(c))));
+  api.post('/actions/:id/cancel', async (c) => c.json(await core.actions.cancel(c.get('actor'), c.req.param('id'))));
+
+  // Workspace settings (guardrails, notifications)
+  api.get('/settings', async (c) => c.json(await core.settings.get(c.get('actor'))));
+  api.patch('/settings', async (c) => c.json(await core.settings.update(c.get('actor'), await c.req.json())));
+  api.post('/settings/test-notification', async (c) => {
+    requireAdminUser(c.get('actor'));
+    return c.json({ sent: await core.notify.send(c.get('actor').workspaceId, 'Orbitry test notification') });
   });
 
   // Members & invites (dashboard users only)

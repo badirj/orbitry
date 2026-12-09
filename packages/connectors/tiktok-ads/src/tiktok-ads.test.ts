@@ -61,3 +61,25 @@ describe('tiktok-ads', () => {
     });
   });
 });
+
+describe('tiktok-ads actions', () => {
+  it('posts status and budget updates', async () => {
+    const posts: { path: string; body: any }[] = [];
+    const f = (async (input: URL | string, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (init?.method === 'POST') {
+        posts.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
+        return Response.json({ code: 0, data: {} });
+      }
+      return Response.json({ code: 0, data: { list: [{ currency: 'USD' }] } });
+    }) as unknown as typeof fetch;
+    const config = tiktokAds.configSchema.parse({ advertiserId: '700' });
+    const ctx = { credentials, config, fetch: f, logger: silentLogger };
+    await tiktokAds.campaignActions!.setStatus!(ctx, { campaignId: '17', status: 'active' });
+    await tiktokAds.campaignActions!.setDailyBudget!(ctx, { campaignId: '17', dailyBudgetUsd: 55.5 });
+    expect(posts).toEqual([
+      { path: '/open_api/v1.3/campaign/status/update/', body: { advertiser_id: '700', campaign_ids: ['17'], operation_status: 'ENABLE' } },
+      { path: '/open_api/v1.3/campaign/update/', body: { advertiser_id: '700', campaign_id: '17', budget: 55.5 } },
+    ]);
+  });
+});

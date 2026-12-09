@@ -147,6 +147,31 @@ export const metaAds = defineConnector({
   credentialsSchema,
   configSchema,
 
+  campaignActions: {
+    async setStatus({ credentials, config, fetch: f, signal }, { campaignId, status }) {
+      const graph = new GraphClient(f, credentials, config.apiVersion, signal);
+      await graph.post(campaignId, { status: status === 'active' ? 'ACTIVE' : 'PAUSED' });
+    },
+    async setDailyBudget({ credentials, config, fetch: f, signal }, { campaignId, dailyBudgetUsd }) {
+      const graph = new GraphClient(f, credentials, config.apiVersion, signal);
+      const account = await graph.get<AccountInfo>(config.adAccountId, { fields: 'id,currency' });
+      const rate = usdRate(account, config);
+      const local = dailyBudgetUsd / rate;
+      // Budgets are integers in the currency's minor unit. Only works for campaign-level (CBO) budgets.
+      const minor = Math.round(local * 100);
+      try {
+        await graph.post(campaignId, { daily_budget: String(minor) });
+      } catch (err) {
+        const msg = (err as Error).message;
+        if (/budget/i.test(msg)) {
+          throw new ConnectorError(`${msg}. Orbitry changes campaign-level budgets only (Advantage campaign budget); this campaign may budget at the ad set level.`, 400);
+        }
+        throw err;
+      }
+      return { dailyBudgetUsd: Math.round(minor / 100 * rate * 100) / 100, localAmount: minor / 100, currency: account.currency ?? 'USD' };
+    },
+  },
+
   async testConnection({ credentials, config, fetch: f, signal }) {
     const graph = new GraphClient(f, credentials, config.apiVersion, signal);
     const account = await graph.get<AccountInfo>(config.adAccountId, { fields: 'id,name,currency,account_status' });

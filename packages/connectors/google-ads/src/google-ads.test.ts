@@ -74,3 +74,41 @@ describe('google-ads', () => {
     await expect(googleAds.testConnection!({ credentials, config, fetch: f, logger: silentLogger })).rejects.toThrow(/fxRateToUsd/);
   });
 });
+
+describe('google-ads actions', () => {
+  it('pauses via campaigns:mutate and changes non-shared budgets via campaignBudgets:mutate', async () => {
+    const calls: { url: string; body: any }[] = [];
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('oauth2')) return Response.json({ access_token: 'ya29' });
+      const body = JSON.parse(String(init?.body));
+      calls.push({ url, body });
+      if (url.endsWith(':searchStream')) {
+        return Response.json([{ results: [{ customer: { currencyCode: 'EUR' }, campaignBudget: { resourceName: 'customers/1234567890/campaignBudgets/55', explicitlyShared: false } }] }]);
+      }
+      return Response.json({ results: [{}] });
+    }) as typeof fetch;
+    const config = googleAds.configSchema.parse({ customerId: '1234567890', fxRateToUsd: 1.1 });
+    const ctx = { credentials, config, fetch: f, logger: silentLogger };
+    await googleAds.campaignActions!.setStatus!(ctx, { campaignId: '9', status: 'paused' });
+    expect(calls[0]).toEqual({
+      url: 'https://googleads.googleapis.com/v26/customers/1234567890/campaigns:mutate',
+      body: { operations: [{ update: { resourceName: 'customers/1234567890/campaigns/9', status: 'PAUSED' }, updateMask: 'status' }] },
+    });
+    const res = await googleAds.campaignActions!.setDailyBudget!(ctx, { campaignId: '9', dailyBudgetUsd: 110 });
+    expect(calls[2]!.url).toMatch(/campaignBudgets:mutate$/);
+    expect(calls[2]!.body.operations[0].update).toEqual({ resourceName: 'customers/1234567890/campaignBudgets/55', amountMicros: '100000000' });
+    expect(res).toEqual({ dailyBudgetUsd: 110, localAmount: 100, currency: 'EUR' });
+  });
+
+  it('refuses shared budgets', async () => {
+    const f = (async (input: string | URL) =>
+      String(input).includes('oauth2')
+        ? Response.json({ access_token: 'ya29' })
+        : Response.json([{ results: [{ customer: { currencyCode: 'USD' }, campaignBudget: { resourceName: 'x', explicitlyShared: true } }] }])) as typeof fetch;
+    const config = googleAds.configSchema.parse({ customerId: '1234567890' });
+    await expect(
+      googleAds.campaignActions!.setDailyBudget!({ credentials, config, fetch: f, logger: silentLogger }, { campaignId: '9', dailyBudgetUsd: 10 }),
+    ).rejects.toThrow(/shared budget/);
+  });
+});

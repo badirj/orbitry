@@ -48,7 +48,7 @@ type Config = z.infer<typeof configSchema>;
 interface Row {
   segments?: { date?: string; conversionActionCategory?: string };
   campaign?: { id?: string; name?: string; status?: string; advertisingChannelType?: string };
-  campaignBudget?: { amountMicros?: string };
+  campaignBudget?: { amountMicros?: string; resourceName?: string; explicitlyShared?: boolean };
   customer?: { currencyCode?: string };
   metrics?: { costMicros?: string; impressions?: string; clicks?: string; conversions?: number | string };
 }
@@ -79,6 +79,22 @@ class AdsClient {
     private readonly config: Config,
     private readonly signal?: AbortSignal,
   ) {}
+
+  async mutate(resource: 'campaigns' | 'campaignBudgets', operations: unknown[]): Promise<unknown> {
+    const res = await this.f(
+      `https://googleads.googleapis.com/${this.config.apiVersion}/customers/${this.config.customerId}/${resource}:mutate`,
+      { method: 'POST', headers: this.headers(), body: JSON.stringify({ operations }), signal: this.signal },
+    );
+    if (!res.ok) throw await adsError(res);
+    return res.json();
+  }
+
+  private headers(): Record<string, string> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.token}`, 'content-type': 'application/json' };
+    if (this.config.loginCustomerId) headers['login-customer-id'] = this.config.loginCustomerId;
+    if (this.creds.developerToken) headers['developer-token'] = this.creds.developerToken;
+    return headers;
+  }
 
   /** searchStream returns an array of batches, each with `results`. */
   async query(gaql: string): Promise<Row[]> {
@@ -176,6 +192,35 @@ export const googleAds = defineConnector({
   backfillDays: 30,
   credentialsSchema,
   configSchema,
+
+  campaignActions: {
+    async setStatus({ credentials, config, fetch: f, signal }, { campaignId, status }) {
+      const client = new AdsClient(f, await accessToken(f, credentials, signal), credentials, config, signal);
+      await client.mutate('campaigns', [
+        {
+          update: { resourceName: `customers/${config.customerId}/campaigns/${campaignId}`, status: status === 'active' ? 'ENABLED' : 'PAUSED' },
+          updateMask: 'status',
+        },
+      ]);
+    },
+    async setDailyBudget({ credentials, config, fetch: f, signal }, { campaignId, dailyBudgetUsd }) {
+      const client = new AdsClient(f, await accessToken(f, credentials, signal), credentials, config, signal);
+      if (!/^\d+$/.test(campaignId)) throw new ConnectorError('Invalid campaign id', 400);
+      const [row] = await client.query(
+        `SELECT customer.currency_code, campaign_budget.resource_name, campaign_budget.explicitly_shared FROM campaign WHERE campaign.id = ${campaignId}`,
+      );
+      if (!row?.campaignBudget?.resourceName) throw new ConnectorError(`Campaign ${campaignId} not found`, 404);
+      if (row.campaignBudget.explicitlyShared) {
+        throw new ConnectorError('This campaign uses a shared budget; change it in Google Ads so other campaigns are not affected.', 400);
+      }
+      const rate = usdMultiplier(row.customer?.currencyCode, config.fxRateToUsd, `Google Ads account ${config.customerId}`);
+      const local = Math.round((dailyBudgetUsd / rate) * 100) / 100;
+      await client.mutate('campaignBudgets', [
+        { update: { resourceName: row.campaignBudget.resourceName, amountMicros: String(Math.round(local * 1_000_000)) }, updateMask: 'amount_micros' },
+      ]);
+      return { dailyBudgetUsd: cents(local * rate), localAmount: local, currency: row.customer?.currencyCode ?? 'USD' };
+    },
+  },
 
   async testConnection({ credentials, config, fetch: f, signal }) {
     const client = new AdsClient(f, await accessToken(f, credentials, signal), credentials, config, signal);

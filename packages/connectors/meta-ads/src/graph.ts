@@ -58,6 +58,23 @@ export class GraphClient {
     return body as T;
   }
 
+  /** Graph writes take form-encoded params in the body. */
+  async post<T>(path: string, params: Record<string, string>): Promise<T> {
+    const res = await this.f(this.url(path), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.auth.accessToken}`,
+        'content-type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+      },
+      body: new URLSearchParams(params),
+      signal: this.signal,
+    });
+    const body = (await res.json().catch(() => null)) as (T & GraphErrorBody) | null;
+    if (!res.ok || body?.error) throw new ConnectorError(graphErrorMessage(res.status, body), res.status);
+    return body as T;
+  }
+
   /** Follow `paging.next` until exhausted (or `maxPages`, as a safety net). */
   async *paginate<T>(path: string, params: Record<string, string>, maxPages = 200): AsyncGenerator<T> {
     let next: string | undefined = undefined;
