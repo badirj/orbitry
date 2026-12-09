@@ -22,6 +22,10 @@ export function startScheduler(core: Core, opts: SchedulerOptions) {
       if (expired) core.ctx.logger.info('expired pending action requests', { expired });
       const results = await core.sync.runDue(opts.intervalMinutes);
       if (results.length) core.ctx.logger.info('scheduled sync finished', { results });
+      // Rules run after syncs so they see fresh numbers.
+      const rules = await core.rules.runDue(60);
+      const triggered = rules.flatMap((x) => x.results.filter((r) => r.outcome !== 'cooldown'));
+      if (triggered.length) core.ctx.logger.info('rules triggered', { triggered });
     } catch (err) {
       core.ctx.logger.error('scheduler tick failed', { error: (err as Error).message });
     } finally {

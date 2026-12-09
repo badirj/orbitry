@@ -191,6 +191,37 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
       run(async (a) => propose('campaign.set_budget', { campaignId: a.campaignId, dailyBudgetUsd: a.dailyBudgetUsd }, a.reason, a.dryRun)),
     );
     server.registerTool(
+      'create_rule',
+      {
+        title: 'Create an automation rule',
+        description:
+          'Watch active campaigns hourly: when a metric crosses a threshold over a window, pause, change budget by %, or notify. Actions still go through guardrails and approvals. Metrics: spend, ad_installs, clicks, impressions, cpi, ctr, cpm.',
+        inputSchema: {
+          name: z.string(),
+          appId: z.string().optional(),
+          metric: z.enum(['spend', 'ad_installs', 'clicks', 'impressions', 'cpi', 'ctr', 'cpm']),
+          op: z.enum(['gt', 'gte', 'lt', 'lte']),
+          value: z.number(),
+          windowDays: z.number().int().min(1).max(30).default(3),
+          minSpendUsd: z.number().min(0).default(20).describe('Skip campaigns with too little spend to judge'),
+          provider: z.string().optional(),
+          action: z.enum(['pause', 'change_budget', 'notify']),
+          budgetPct: z.number().min(-90).max(100).optional().describe('For change_budget: e.g. -20 or 15'),
+          cooldownHours: z.number().min(1).default(24),
+        },
+        annotations: write,
+      },
+      run(async (a) =>
+        core.rules.create(actor, {
+          name: a.name,
+          appId: a.appId,
+          condition: { metric: a.metric, op: a.op, value: a.value, windowDays: a.windowDays, minSpendUsd: a.minSpendUsd, provider: a.provider },
+          action: a.action === 'change_budget' ? { type: 'change_budget', pct: a.budgetPct ?? 0 } : { type: a.action },
+          cooldownHours: a.cooldownHours,
+        }),
+      ),
+    );
+    server.registerTool(
       'cancel_action_request',
       {
         title: 'Withdraw a pending request',
@@ -203,6 +234,21 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
   }
 
   if (can('campaigns:read') || can('campaigns:write')) {
+    server.registerTool(
+      'list_rules',
+      { title: 'List automation rules', description: 'Automation rules with their condition, action and cooldown.', annotations: readOnly },
+      run(async () => core.rules.list(actor)),
+    );
+    server.registerTool(
+      'preview_rule',
+      {
+        title: 'Preview a rule',
+        description: 'Which active campaigns a rule would hit right now (no changes made).',
+        inputSchema: { ruleId: z.string() },
+        annotations: readOnly,
+      },
+      run(async (a) => core.rules.preview(actor, a.ruleId)),
+    );
     server.registerTool(
       'list_action_requests',
       {

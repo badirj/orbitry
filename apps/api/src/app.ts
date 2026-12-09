@@ -273,6 +273,16 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.post('/actions/:id/reject', async (c) => c.json(await core.actions.reject(c.get('actor'), c.req.param('id'), await note(c))));
   api.post('/actions/:id/cancel', async (c) => c.json(await core.actions.cancel(c.get('actor'), c.req.param('id'))));
 
+  // Automation rules
+  api.get('/rules', async (c) => c.json({ data: await core.rules.list(c.get('actor')) }));
+  api.post('/rules', async (c) => c.json(await core.rules.create(c.get('actor'), await c.req.json()), 201));
+  api.patch('/rules/:id', async (c) => c.json(await core.rules.update(c.get('actor'), c.req.param('id'), await c.req.json())));
+  api.delete('/rules/:id', async (c) => {
+    await core.rules.remove(c.get('actor'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  api.get('/rules/:id/preview', async (c) => c.json(await core.rules.preview(c.get('actor'), c.req.param('id'))));
+
   // Workspace settings (guardrails, notifications)
   api.get('/settings', async (c) => c.json(await core.settings.get(c.get('actor'))));
   api.patch('/settings', async (c) => c.json(await core.settings.update(c.get('actor'), await c.req.json())));

@@ -253,6 +253,29 @@ export const actionRequests = pgTable(
   (t) => [index('action_requests_ws_idx').on(t.workspaceId, t.status, t.createdAt)],
 );
 
+/** Automation rules: "if CPI > $4 over 3 days, pause". Their writes go through the approval queue. */
+export const rules = pgTable(
+  'rules',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    enabled: text('enabled', { enum: ['on', 'off'] }).notNull().default('on'),
+    condition: jsonb('condition').$type<Record<string, unknown>>().notNull(),
+    action: jsonb('action').$type<Record<string, unknown>>().notNull(),
+    cooldownHours: doublePrecision('cooldown_hours').notNull().default(24),
+    /** campaign id -> ISO time of the last trigger, for cooldowns */
+    state: jsonb('state').$type<Record<string, string>>().notNull().default({}),
+    lastEvaluatedAt: timestamp('last_evaluated_at', { withTimezone: true }),
+    createdBy: text('created_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('rules_workspace_idx').on(t.workspaceId)],
+);
+
 /** Raw inbound events (webhooks). The unique index makes redeliveries no-ops. */
 export const rawEvents = pgTable(
   'raw_events',
