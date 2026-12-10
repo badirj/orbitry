@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { Fragment, use, useEffect, useState } from 'react';
+import { CampaignAds } from '@/components/CampaignAds';
 import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
 import { AttributionPanel } from '@/components/AttributionPanel';
@@ -71,6 +72,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [rotating, setRotating] = useState<string | null>(null);
+  const [openAds, setOpenAds] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   async function campaignAction(kind: string, params: Record<string, unknown>) {
     try {
@@ -178,8 +180,12 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
               </thead>
               <tbody>
                 {campaigns.map((c) => (
-                  <tr key={c.id}>
+                  <Fragment key={c.id}>
+                  <tr>
                     <td>
+                      <button className="ghost expand" aria-label={`Ads in ${c.name}`} aria-expanded={openAds === c.id} onClick={() => setOpenAds(openAds === c.id ? null : c.id)}>
+                        <span className={`caret-r ${openAds === c.id ? 'open' : ''}`}>▸</span>
+                      </button>
                       {c.name} <span className="muted">· {c.provider}</span>
                     </td>
                     <td>
@@ -206,6 +212,14 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                       </td>
                     )}
                   </tr>
+                  {openAds === c.id && (
+                    <tr className="ads-tr">
+                      <td colSpan={canWrite ? 8 : 7}>
+                        <CampaignAds campaignId={c.id} days={days} canWrite={canWrite} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

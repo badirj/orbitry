@@ -437,6 +437,58 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.json(await core.engagement.setDone(c.get('actor'), c.req.param('id'), body.done !== false));
   });
 
+  // Ads inside a campaign, and pausing one ad (through the action guardrails)
+  api.get('/campaigns/:id/ads', async (c) =>
+    c.json(await core.campaigns.ads(c.get('actor'), c.req.param('id'), { days: c.req.query('days') ? Number(c.req.query('days')) : undefined })),
+  );
+  api.post('/campaigns/:id/ads/:adId/:op{pause|resume}', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { adName?: string };
+    const kind = c.req.param('op') === 'pause' ? 'ad.pause' : 'ad.resume';
+    return c.json(await core.actions.propose(c.get('actor'), { kind, params: { campaignId: c.req.param('id'), adId: c.req.param('adId'), adName: body.adName } }), 201);
+  });
+
+  // Competitor intelligence: public ads from Meta and TikTok ad libraries
+  api.get('/intel/lookup', async (c) =>
+    c.json(await core.competitors.lookup(c.get('actor'), { q: c.req.query('q') ?? '', country: c.req.query('country') })),
+  );
+  api.get('/intel/suggest', async (c) =>
+    c.json(await core.competitors.suggest(c.get('actor'), { appId: c.req.query('appId'), term: c.req.query('term'), country: c.req.query('country') })),
+  );
+  api.get('/competitors', async (c) => c.json(await core.competitors.list(c.get('actor'), { appId: c.req.query('appId') })));
+  api.post('/competitors', async (c) => c.json(await core.competitors.create(c.get('actor'), await c.req.json()), 201));
+  api.get('/competitors/:id', async (c) => c.json(await core.competitors.get(c.get('actor'), c.req.param('id'))));
+  api.patch('/competitors/:id', async (c) => c.json(await core.competitors.update(c.get('actor'), c.req.param('id'), await c.req.json())));
+  api.delete('/competitors/:id', async (c) => c.json(await core.competitors.remove(c.get('actor'), c.req.param('id'))));
+  api.post('/competitors/scan', async (c) => c.json(await core.competitors.scan(c.get('actor'))));
+  api.post('/competitors/:id/scan', async (c) => c.json(await core.competitors.scan(c.get('actor'), c.req.param('id'))));
+  api.get('/intel/activity', async (c) =>
+    c.json(await core.competitors.activity(c.get('actor'), { days: c.req.query('days') ? Number(c.req.query('days')) : undefined, appId: c.req.query('appId') })),
+  );
+  api.get('/intel/ads', async (c) => {
+    const q = c.req.query();
+    const bool = (v?: string) => (v === undefined ? undefined : v === 'true' || v === '1');
+    return c.json(
+      await core.competitors.ads(c.get('actor'), {
+        competitorId: q.competitorId,
+        appId: q.appId,
+        status: q.status as never,
+        source: q.source,
+        platform: q.platform,
+        q: q.q,
+        saved: bool(q.saved),
+        winners: bool(q.winners),
+        sort: q.sort as never,
+        limit: q.limit ? Number(q.limit) : undefined,
+        offset: q.offset ? Number(q.offset) : undefined,
+      }),
+    );
+  });
+  api.post('/intel/ads/:id/save', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { saved?: boolean };
+    return c.json(await core.competitors.save(c.get('actor'), c.req.param('id'), body.saved !== false));
+  });
+  api.post('/ai/competitor-brief', async (c) => c.json(await core.assistant.competitorBrief(c.get('actor'), await c.req.json())));
+
   // AI assistant (on when the server has an Anthropic key)
   api.get('/ai', (c) => c.json(core.assistant.status()));
   api.post('/ai/captions', async (c) => c.json(await core.assistant.captions(c.get('actor'), await c.req.json())));

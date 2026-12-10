@@ -52,6 +52,7 @@ export function connectorInfo(c: AnyConnector) {
       ? z.toJSONSchema(c.campaignActions.createOptionsSchema, { io: 'input' })
       : null,
     supportsReviewReplies: Boolean(c.reviewActions),
+    supportsAdLibrary: Boolean(c.adLibrary),
     credentialsSchema: z.toJSONSchema(c.credentialsSchema, { io: 'input' }),
     configSchema: z.toJSONSchema(c.configSchema, { io: 'input' }),
   };

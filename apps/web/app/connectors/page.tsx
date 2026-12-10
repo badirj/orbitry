@@ -33,6 +33,9 @@ const CAP_LABEL: Record<string, string> = {
   'write:campaigns': 'Campaign control',
   'publish:content': 'Publishing',
   'read:reviews': 'Reviews',
+  'read:insights': 'Post stats',
+  'read:comments': 'Comments',
+  'read:ad_library': 'Competitor ads',
   webhooks: 'Webhooks',
 };
 

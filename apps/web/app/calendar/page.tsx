@@ -157,7 +157,7 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
         {showSlots && <SlotEditor posting={view.posting} onSaved={() => (setShowSlots(false), load())} />}
       </AnimatePresence>
 
-      <div style={{ display: 'grid', gridTemplateColumns: drafts.length ? '220px 1fr' : '1fr', gap: 14, marginTop: 20 }}>
+      <div className="cal-wrap" style={{ display: 'grid', gridTemplateColumns: drafts.length ? '220px 1fr' : '1fr', gap: 14, marginTop: 20 }}>
         {drafts.length > 0 && (
           <Stagger className="list">
             <div className="nav-section" style={{ padding: '0 2px 4px' }}>
@@ -306,7 +306,7 @@ function SlotEditor({ posting, onSaved }: { posting: Posting; onSaved: () => voi
           Times per day, 24h, comma separated (e.g. 09:00, 18:30). Queue fills the next free one.
         </span>
       </div>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', marginTop: 12, gap: 8 }}>
+      <div className="grid slot-grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', marginTop: 12, gap: 8 }}>
         {[1, 2, 3, 4, 5, 6, 0].map((d) => (
           <label key={d}>
             {DAYS[d]}

@@ -14,6 +14,7 @@ export const NAV: { href: string; label: string; icon: string; section: string }
   { href: '/performance', label: 'Performance', icon: '▲', section: 'Overview' },
   { href: '/content', label: 'Content', icon: '✦', section: 'Grow' },
   { href: '/inbox', label: 'Inbox', icon: '✉', section: 'Grow' },
+  { href: '/competitors', label: 'Competitors', icon: '⌖', section: 'Grow' },
   { href: '/reviews', label: 'Reviews', icon: '★', section: 'Grow' },
   { href: '/approvals', label: 'Approvals', icon: '✓', section: 'Grow' },
   { href: '/rules', label: 'Rules', icon: '⚡', section: 'Grow' },

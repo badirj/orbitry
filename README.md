@@ -59,6 +59,8 @@ Any MCP client that speaks Streamable HTTP works. A key only sees the tools its 
 | `create_campaign` | `campaigns:write` |
 | `get_calendar`, `get_post_performance`, `list_comments` / `queue_post`, `reply_to_comment` | `content:read` / `content:write` |
 | `draft_captions` (only when the AI assistant is on) | `content:write` |
+| `list_campaign_ads` / `pause_ad`, `resume_ad` | `campaigns:read` / `campaigns:write` |
+| `list_competitors`, `get_competitor_ads`, `find_competitor_apps`, `competitor_creative_brief` (AI) / `track_competitor` | `intel:read` / `intel:write` |
 
 Keys can also be limited to specific apps. Every write is recorded in the audit log.
 
@@ -113,6 +115,24 @@ Set `ANTHROPIC_API_KEY` on the server and Orbitry's assistant turns on. It runs 
 
 Comment and review text is fenced off as untrusted data in the prompt, and the assistant never posts anything itself. If Claude declines a request, a server-side fallback retries it on another model. Without a key, the AI features are hidden and everything else works.
 
+## Competitor ad intelligence
+
+See every ad your competitors run, the way paid tools like Foreplay, AppGrowing or SocialPeta do, from the platforms' own public ad libraries.
+
+1. **Find competitors by app type.** Pick one of your apps (or type keywords like "habit tracker"). Orbitry asks the App Store for apps in the same category that rank for the same words, and sorts them by number of ratings. Track one with a click.
+2. **Connect an ad library.**
+   - **Meta Ad Library** is free and needs a Facebook account that confirmed its identity at facebook.com/ads/library/api.
+   - **TikTok Ad Library** needs an approved Commercial Content API research client.
+   - The **Sandbox** connection shows realistic demo ads.
+3. **Read the feed.** The **Competitors** page lists their ads with copy, platforms, start date and reach where the library discloses it. The feed is sorted by how long each ad has been running. An ad that is still running after 30+ days is very likely profitable, so it gets a 🏆 **Winner** badge. Filter by winners, active ads, platform or text; save ads to a **swipe file**; see each competitor's launch cadence.
+4. **Creative brief** (with the AI assistant on): Claude reads the longest-running ads. It returns the angles they bet on, the gaps nobody covers, and five ad ideas for your app. Ad text is fenced as untrusted data.
+
+The worker rescans every competitor twice a day. Keyword hits from unrelated advertisers are dropped: an ad is kept only when its advertiser matches the competitor's name or seller, or a tracked page id.
+
+Limits come from the libraries themselves. They disclose commercial ads only where the law requires it: the EU and UK for Meta; the EEA, Switzerland and UK for TikTok. There is no spend data for commercial ads, and TikTok covers one year back.
+
+Your own campaigns go one level deeper too: expand a campaign on the app page to see each ad's spend, installs, CPI and CTR. The best and worst CPIs are flagged. You can pause or resume a single ad (`ad.pause` / `ad.resume`, same guardrails as campaigns). Available for Meta Ads and the sandbox.
+
 ## Safe retries: Idempotency-Key
 
 Send `Idempotency-Key: <unique string>` on any write. A retry with the same key gets the original response back, with the header `Idempotent-Replayed: true`. Reusing the key for a different request returns `409`. Keys are kept for 24 hours.
@@ -157,7 +177,7 @@ GET  /v1/connectors               GET/POST /v1/connections
 POST /v1/connections/:id/sync
 PATCH /v1/connections/:id         (rotate credentials, pause)
 POST /v1/actions                  {kind, params, reason, dryRun}   kinds: campaign.pause, campaign.resume,
-                                  campaign.set_budget, review.reply, comment.reply, content.publish
+                                  campaign.set_budget, ad.pause, ad.resume, review.reply, comment.reply, content.publish
 GET  /v1/actions?status=pending   POST /v1/actions/:id/approve|reject|cancel
 GET/POST /v1/rules                GET /v1/rules/:id/preview
 GET/PATCH /v1/settings            (guardrails, notification webhook)
@@ -168,6 +188,11 @@ POST /v1/posts/:id/queue          POST /v1/posts/:id/move {at}
 GET  /v1/insights/posts?days&sort POST /v1/posts/:id/refresh
 GET  /v1/comments?status=open     POST /v1/comments/:id/reply {text}   POST /v1/comments/:id/done {done}
 GET  /v1/ai                       POST /v1/ai/captions {brief, appId, platforms, tone}   POST /v1/ai/reply {commentId|reviewId}
+GET  /v1/campaigns/:id/ads?days   POST /v1/campaigns/:id/ads/:adId/pause|resume
+GET  /v1/intel/suggest?appId&term GET /v1/intel/lookup?q    GET/POST /v1/competitors   PATCH/DELETE /v1/competitors/:id
+POST /v1/competitors/scan         POST /v1/competitors/:id/scan   GET /v1/intel/activity?days
+GET  /v1/intel/ads?competitorId&status&winners&saved&platform&q&sort=longest|newest|reach
+POST /v1/intel/ads/:id/save {saved}   POST /v1/ai/competitor-brief {competitorIds, appId}
 GET  /v1/links  POST /v1/links    GET /v1/apps/:id/sdk    GET /v1/apps/:id/installs
 GET  /v1/video/templates          POST /v1/video/renders {template, props, assets, variants}
 GET  /v1/members                  POST /v1/invites
@@ -199,7 +224,7 @@ packages/
 | **App Store Connect** | first-time downloads (`installs`) and redownloads per country, daily | API key (Sales and Reports role): issuer id, key id, .p8; vendor number and the app's Apple ID |
 | **Google Play** | installs and uninstalls per country, daily | Service account JSON invited in Play Console with bulk report access; the `pubsite_prod_rev_…` bucket and package name |
 | **RevenueCat** | trials, conversions, subscriptions, refunds, revenue (webhooks); MRR, active subs (sync) | Secret API key + project id; webhook pointed at the URL in the dashboard |
-| **Meta Ads** | spend, impressions, clicks, `ad_installs` per campaign and country; campaign status and budgets | Token with `ads_read` (System User) + ad account id. No App Review for your own account |
+| **Meta Ads** | spend, impressions, clicks, `ad_installs` per campaign and country; campaign status and budgets; per-ad performance and pausing single ads | Token with `ads_read` (System User) + ad account id. No App Review for your own account |
 | **Google Ads** | cost, impressions, clicks, `ad_installs` (DOWNLOAD conversions) per campaign; status and budgets | OAuth client id/secret + refresh token (adwords scope), customer id, optional manager id. No developer token since Sep 2026 |
 | **Apple Ads** *(beta)* | spend, impressions, taps, `ad_installs` per campaign (iOS); status and budgets | Apple Ads API client id, team id, key id, EC private key; ad account id. Uses the Platform API v1 (v5 sunsets 26 Jan 2027) |
 | **TikTok Ads** | spend, impressions, clicks, `ad_installs` per campaign; status and budgets | Business API access token + advertiser id |
@@ -212,6 +237,8 @@ packages/
 | **Instagram** | publish Reels and images; post insights; read and answer comments | Token with instagram_content_publish + IG user id. Needs `ORBITRY_PUBLIC_URL` reachable from the internet (Meta downloads the file) |
 | **TikTok (posting)** | send videos to the creator's inbox (default) or post directly; post stats (video.list scope) | Content Posting API app: client key/secret + creator refresh token. Direct posts need TikTok's audit, otherwise private only |
 | **Postiz** | hand posts to Postiz (X, LinkedIn, Threads, Bluesky, Pinterest, …) | Postiz API key, channel (integration) id; cloud or self-hosted |
+| **Meta Ad Library** | competitors' Facebook and Instagram ads: copy, start/stop dates, platforms, EU reach | User access token of an identity-confirmed account (facebook.com/ads/library/api). Commercial ads only where they reached the EU/UK |
+| **TikTok Ad Library** | competitors' TikTok ads: videos, first/last shown, reach band | Commercial Content API research client key + secret. EEA, Switzerland and UK only, one year back |
 
 Ad networks with writes: Meta (status; campaign-level budgets), Google Ads (status; non-shared budgets), TikTok (status, budget). Apple Ads is read-only until verified. App Store Connect (key with Customer Support role) and Google Play ("Reply to reviews" permission) also pull reviews and post replies; Google Play only exposes the last 7 days of reviews.
 

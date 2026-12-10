@@ -35,6 +35,7 @@ export function checkConnector(value: unknown): string[] {
     ['publish:content', !!c.publisher && fn(c.publisher.publish) && Array.isArray(c.publisher.media) && c.publisher.media.length > 0],
     ['read:insights', fn(c.publisher?.insights)],
     ['read:comments', !!c.publisher?.comments && fn(c.publisher.comments.list) && fn(c.publisher.comments.reply)],
+    ['read:ad_library', fn(c.adLibrary?.search)],
   ];
   for (const [cap, ok] of needs) if (caps.has(cap as never) && !ok) problems.push(`capability ${cap} is declared but its implementation is missing`);
   // And the other way round: the catalogue and agents rely on capabilities to know what a connector can do.
@@ -45,6 +46,7 @@ export function checkConnector(value: unknown): string[] {
     ['read:reviews', !!c.reviewActions],
     ['read:insights', fn(c.publisher?.insights)],
     ['read:comments', !!c.publisher?.comments],
+    ['read:ad_library', !!c.adLibrary],
   ];
   for (const [cap, has] of implemented) if (has && !caps.has(cap as never)) problems.push(`implements ${cap} but does not declare it in capabilities`);
   if (c.publisher?.comments && !(Number(c.publisher.comments.maxReplyLength) > 0)) problems.push('publisher.comments needs a positive maxReplyLength');

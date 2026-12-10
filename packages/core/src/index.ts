@@ -13,6 +13,7 @@ import { homeService } from './services/home';
 import { idempotencyService } from './services/idempotency';
 import { engagementService } from './services/engagement';
 import { assistantService } from './services/assistant';
+import { competitorsService } from './services/competitors';
 import type { AiProvider } from './ai';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
@@ -39,6 +40,7 @@ export { diskStorage, memoryStorage, type Storage } from './storage';
 export type { VideoRenderer, VideoTemplateInfo } from './video';
 export { aiFromEnv, anthropicProvider, DEFAULT_AI_MODEL, type AiProvider, type AiRequest } from './ai';
 export { sumMetrics } from './services/engagement';
+export { advertiserMatches, mapItunes, WINNER_DAYS } from './services/competitors';
 export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
@@ -102,6 +104,7 @@ export function createCore(opts: CoreOptions) {
     idempotency: idempotencyService(ctx),
     engagement: engagementService(ctx),
     assistant: assistantService(ctx),
+    competitors: competitorsService(ctx),
   };
 }
 

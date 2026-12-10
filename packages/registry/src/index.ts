@@ -18,6 +18,8 @@ import { posthog } from '@orbitry/connector-posthog';
 import { amplitude } from '@orbitry/connector-amplitude';
 import { ga4 } from '@orbitry/connector-ga4';
 import { sandbox } from '@orbitry/connector-sandbox';
+import { metaAdLibrary } from '@orbitry/connector-meta-ad-library';
+import { tiktokAdLibrary } from '@orbitry/connector-tiktok-ad-library';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
 
@@ -49,6 +51,8 @@ export const builtinConnectors: AnyConnector[] = [
   amplitude as unknown as AnyConnector,
   ga4 as unknown as AnyConnector,
   sandbox as unknown as AnyConnector,
+  metaAdLibrary as unknown as AnyConnector,
+  tiktokAdLibrary as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);

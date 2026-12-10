@@ -25,6 +25,8 @@
     "@orbitry/connector-posthog": "*",
     "@orbitry/connector-amplitude": "*",
     "@orbitry/connector-ga4": "*",
-    "@orbitry/connector-sandbox": "*"
+    "@orbitry/connector-sandbox": "*",
+    "@orbitry/connector-meta-ad-library": "*",
+    "@orbitry/connector-tiktok-ad-library": "*"
   }
 }

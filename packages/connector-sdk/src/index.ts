@@ -14,11 +14,12 @@ export type Capability =
   | 'read:reviews'
   | 'read:insights'
   | 'read:comments'
+  | 'read:ad_library'
   | 'webhooks';
 
 export type ConnectorCategory = 'ads' | 'stores' | 'analytics' | 'attribution' | 'revenue' | 'publishing' | 'other';
 
-export const CAPABILITIES: Capability[] = ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:reviews', 'read:insights', 'read:comments', 'webhooks'];
+export const CAPABILITIES: Capability[] = ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:reviews', 'read:insights', 'read:comments', 'read:ad_library', 'webhooks'];
 export const CATEGORIES: ConnectorCategory[] = ['ads', 'stores', 'analytics', 'attribution', 'revenue', 'publishing', 'other'];
 
 export interface Logger {
@@ -217,7 +218,65 @@ export interface CreatedCampaign {
   created: Record<string, string>;
 }
 
+/** One ad of your own account, with performance for the requested days. Money in USD. */
+export interface AdRecord {
+  externalId: string;
+  name: string;
+  campaignId: string;
+  adsetId?: string | null;
+  status: 'active' | 'paused' | 'archived' | 'other';
+  thumbnailUrl?: string | null;
+  body?: string | null;
+  title?: string | null;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  installs: number;
+}
+
+/** A public ad from a transparency library (Meta Ad Library, TikTok Commercial Content Library). */
+export interface LibraryAd {
+  externalId: string;
+  advertiserId?: string | null;
+  advertiserName?: string | null;
+  body?: string | null;
+  title?: string | null;
+  description?: string | null;
+  /** Page that renders the ad as people saw it. */
+  snapshotUrl?: string | null;
+  videoUrls?: string[];
+  imageUrls?: string[];
+  platforms?: string[];
+  languages?: string[];
+  startedAt?: string | null;
+  stoppedAt?: string | null;
+  active: boolean;
+  /** People reached, when the library discloses it (EU reach on Meta, a lower bound on TikTok). */
+  reach?: number | null;
+}
+
+export interface AdLibrarySearch {
+  /** Keyword search (advertiser or app name works best). */
+  terms?: string | null;
+  /** Platform advertiser ids (Meta page ids). */
+  advertiserIds?: string[];
+  /** ISO alpha-2. Libraries only disclose commercial ads shown in the EU/UK, so EU countries return most. */
+  countries: string[];
+  activeOnly?: boolean;
+  /** Only ads delivered since this ISO date. */
+  since?: string | null;
+  limit?: number;
+}
+
+/** Read public competitor ads. Capability read:ad_library. */
+export interface AdLibrary<C, K> {
+  search(ctx: ActionContext<C, K>, input: AdLibrarySearch): Promise<LibraryAd[]>;
+}
+
 export interface CampaignActions<C, K> {
+  /** Your own ads with performance over [since, until] (YYYY-MM-DD). */
+  listAds?(ctx: ActionContext<C, K>, input: { campaignId?: string | null; since: string; until: string }): Promise<AdRecord[]>;
+  setAdStatus?(ctx: ActionContext<C, K>, input: { adId: string; status: 'active' | 'paused' }): Promise<void>;
   createCampaign?(ctx: ActionContext<C, K>, spec: NewCampaignSpec): Promise<CreatedCampaign>;
   /** Options schema for createCampaign (shown to agents and the dashboard). */
   createOptionsSchema?: z.ZodType;
@@ -259,6 +318,7 @@ export interface ConnectorDefinition<CS extends z.ZodType = z.ZodType, KS extend
   campaignActions?: CampaignActions<z.infer<CS>, z.infer<KS>>;
   reviewActions?: ReviewActions<z.infer<CS>, z.infer<KS>>;
   publisher?: Publisher<z.infer<CS>, z.infer<KS>>;
+  adLibrary?: AdLibrary<z.infer<CS>, z.infer<KS>>;
   /** Throw ConnectorAuthError when the webhook is not authentic. */
   handleWebhook?(ctx: WebhookContext<z.infer<CS>, z.infer<KS>>): Promise<WebhookEvent[]>;
 }

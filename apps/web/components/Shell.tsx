@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -25,7 +25,9 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const [pending, setPending] = useState(cachedPending);
   const [inbox, setInbox] = useState(cachedInbox);
   const [palette, setPalette] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const path = usePathname();
+  useEffect(() => setDrawer(false), [path]);
 
   useEffect(() => {
     api<Me>('/me').then((m) => setMe((cachedMe = m))).catch(() => {});
@@ -60,15 +62,9 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
 
   const isActive = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
   const workspace = me?.workspaces?.find((w) => w.id === me.workspaceId);
-  let section = '';
-  return (
-    <ToastProvider>
-      <div className="layout">
-        <aside className="sidebar">
-          <Link href="/" className="brand">
-            <span className="brand-mark">◎</span> Orbitry
-          </Link>
-          {NAV.map((n) => {
+  const nav = (pill: string) => {
+    let section = '';
+    return NAV.map((n) => {
             const head = n.section !== section ? <div className="nav-section">{n.section}</div> : null;
             section = n.section;
             const active = isActive(n.href);
@@ -76,7 +72,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
               <div key={n.href}>
                 {head}
                 <Link href={n.href} className={`nav-link ${active ? 'active' : ''}`}>
-                  {active && <motion.span layoutId="nav-pill" className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                  {active && <motion.span layoutId={pill} className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <span className="icon">{n.icon}</span>
                   {n.label}
                   {((n.href === '/approvals' && pending > 0) || (n.href === '/inbox' && inbox > 0)) && (
@@ -87,7 +83,17 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
                 </Link>
               </div>
             );
-          })}
+    });
+  };
+  const tabs = ['/', '/content', '/competitors', '/inbox'];
+  return (
+    <ToastProvider>
+      <div className="layout">
+        <aside className="sidebar">
+          <Link href="/" className="brand">
+            <span className="brand-mark">◎</span> Orbitry
+          </Link>
+          {nav('nav-pill')}
           <div className="spacer" />
           {me && (
             <div className="me">
@@ -101,6 +107,14 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
         </aside>
         <div>
           <div className="topbar">
+            <button className="menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu">
+              <span />
+              <span />
+              <span />
+            </button>
+            <Link href="/" className="brand mobile-brand">
+              <span className="brand-mark">◎</span>
+            </Link>
             <button className="search-trigger" onClick={() => setPalette(true)} aria-label="Open command palette">
               <span>⌕</span> Search or jump to… <kbd>Ctrl K</kbd>
             </button>
@@ -112,6 +126,57 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
           </main>
         </div>
       </div>
+      <AnimatePresence>
+        {drawer && (
+          <>
+            <motion.div className="drawer-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
+            <motion.aside
+              className="drawer"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+              drag="x"
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={{ left: 0.6, right: 0 }}
+              onDragEnd={(_, i) => i.offset.x < -80 && setDrawer(false)}
+            >
+              <Link href="/" className="brand">
+                <span className="brand-mark">◎</span> Orbitry
+              </Link>
+              {nav('drawer-pill')}
+              <div className="spacer" />
+              {me && (
+                <div className="me">
+                  <div style={{ color: 'var(--text)' }}>{workspace?.name}</div>
+                  <div>{me.user?.email}</div>
+                  <button className="ghost" style={{ padding: '4px 0', marginTop: 6 }} onClick={logout}>
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+      <nav className="tabbar" aria-label="Main">
+        {tabs.map((href) => {
+          const n = NAV.find((x) => x.href === href)!;
+          const active = isActive(href);
+          return (
+            <Link key={href} href={href} className={`tabbar-item ${active ? 'on' : ''}`}>
+              {active && <motion.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+              <span className="icon">{n.icon}</span>
+              <span className="label">{n.label}</span>
+              {href === '/inbox' && inbox > 0 && <span className="dot" />}
+            </Link>
+          );
+        })}
+        <button className={`tabbar-item`} onClick={() => setDrawer(true)}>
+          <span className="icon">☰</span>
+          <span className="label">More</span>
+        </button>
+      </nav>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
     </ToastProvider>
   );

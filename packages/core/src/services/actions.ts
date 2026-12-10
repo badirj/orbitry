@@ -158,7 +158,39 @@ function campaignHandlers(ctx: CoreContext): ActionHandler[] {
     },
   };
 
-  return [status('campaign.pause'), status('campaign.resume'), budget];
+  /** Pause or resume one ad. Same guardrails as campaigns: pausing lowers spend, resuming may need approval. */
+  const adStatus = (kind: 'ad.pause' | 'ad.resume'): ActionHandler => ({
+    kind,
+    scope: 'campaigns:write',
+    async prepare(actor, raw, requester) {
+      const p = z.object({ campaignId: z.string(), adId: z.string().min(1).max(100), adName: z.string().max(300).optional() }).parse(raw);
+      const { row, actions, connectorName } = await campaignOf(actor, p.campaignId);
+      if (!actions?.setAdStatus) throw badRequest(`${connectorName} does not support changing ad status yet`);
+      const next = kind === 'ad.pause' ? 'paused' : 'active';
+      const decision = decideSpendChange(await settings.guardrails(actor.workspaceId), requester, {
+        kind: kind === 'ad.pause' ? 'campaign.pause' : 'campaign.resume',
+        currentBudgetUsd: row.dailyBudget,
+      });
+      return {
+        appId: row.appId,
+        connectionId: row.connectionId,
+        targetType: 'ad',
+        targetId: row.id,
+        params: { campaignId: row.id, adId: p.adId },
+        diff: { status: [kind === 'ad.pause' ? 'active' : 'paused', next] },
+        decision,
+        summary: `${kind === 'ad.pause' ? 'Pause' : 'Resume'} ad "${p.adName ?? p.adId}" in ${connectorName} campaign "${row.name}"`,
+      };
+    },
+    async execute(req) {
+      const { adId } = req.params as { adId: string };
+      const { connector, actionCtx } = await loadConnection(ctx, req.connectionId!);
+      await connector.campaignActions!.setAdStatus!(actionCtx, { adId, status: kind === 'ad.pause' ? 'paused' : 'active' });
+      return { adId, status: kind === 'ad.pause' ? 'paused' : 'active' };
+    },
+  });
+
+  return [status('campaign.pause'), status('campaign.resume'), budget, adStatus('ad.pause'), adStatus('ad.resume')];
 }
 
 function reviewHandlers(ctx: CoreContext): ActionHandler[] {

@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-tiktok-ad-library",
+  "version": "0.1.0",
+  "description": "TikTok Commercial Content Library connector for Orbitry: competitors' TikTok ads (EEA, CH, UK).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

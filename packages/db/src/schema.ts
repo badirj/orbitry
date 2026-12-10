@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   doublePrecision,
   index,
@@ -598,4 +599,66 @@ export const idempotencyKeys = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('idempotency_keys_key_idx').on(t.keyHash), index('idempotency_keys_created_idx').on(t.createdAt)],
+);
+
+/** Apps you watch: their public ads are pulled from ad libraries (Meta, TikTok). */
+export const competitors = pgTable(
+  'competitors',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** Your app this competitor is benchmarked against (optional). */
+    appId: text('app_id').references(() => apps.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    iconUrl: text('icon_url'),
+    storeUrl: text('store_url'),
+    iosAppStoreId: text('ios_app_store_id'),
+    sellerName: text('seller_name'),
+    category: text('category'),
+    /** Keywords searched in ad libraries; the advertiser must match name or seller unless a page id is given. */
+    searchTerms: jsonb('search_terms').$type<string[]>().notNull().default([]),
+    advertiserIds: jsonb('advertiser_ids').$type<string[]>().notNull().default([]),
+    countries: jsonb('countries').$type<string[]>().notNull().default([]),
+    lastScannedAt: timestamp('last_scanned_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('competitors_workspace_idx').on(t.workspaceId)],
+);
+
+export const competitorAds = pgTable(
+  'competitor_ads',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    competitorId: text('competitor_id')
+      .notNull()
+      .references(() => competitors.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    externalId: text('external_id').notNull(),
+    advertiserName: text('advertiser_name'),
+    body: text('body'),
+    title: text('title'),
+    description: text('description'),
+    snapshotUrl: text('snapshot_url'),
+    media: jsonb('media').$type<{ videos: string[]; images: string[] }>().notNull().default({ videos: [], images: [] }),
+    platforms: jsonb('platforms').$type<string[]>().notNull().default([]),
+    languages: jsonb('languages').$type<string[]>().notNull().default([]),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    active: boolean('active').notNull().default(true),
+    reach: integer('reach'),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    /** In the swipe file. */
+    savedAt: timestamp('saved_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('competitor_ads_unique_idx').on(t.competitorId, t.source, t.externalId),
+    index('competitor_ads_workspace_idx').on(t.workspaceId, t.startedAt),
+  ],
 );

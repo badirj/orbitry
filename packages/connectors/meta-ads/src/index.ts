@@ -1,6 +1,7 @@
 import {
   ConnectorError,
   defineConnector,
+  type AdRecord,
   type CampaignRecord,
   type MetricPoint,
 } from '@orbitry/connector-sdk';
@@ -79,6 +80,46 @@ export function usdRate(account: AccountInfo, config: Config): number {
     `Ad account ${account.id} bills in ${currency}. Set fxRateToUsd in the connection config so spend can be shown in USD.`,
     400,
   );
+}
+
+interface AdRow {
+  id: string;
+  name: string;
+  campaign_id?: string;
+  adset_id?: string;
+  effective_status?: string;
+  creative?: { thumbnail_url?: string; image_url?: string; body?: string; title?: string };
+}
+interface AdInsightRow {
+  ad_id?: string;
+  spend?: string;
+  impressions?: string;
+  clicks?: string;
+  actions?: { action_type: string; value: string }[];
+}
+
+/** Ads plus their insights over the range, merged. Exported for tests. */
+export function mapAds(ads: AdRow[], insights: AdInsightRow[], rate: number, installTypes: string[]): AdRecord[] {
+  const types = new Set(installTypes);
+  const byAd = new Map(insights.map((r) => [r.ad_id, r]));
+  return ads.map((a) => {
+    const r = byAd.get(a.id);
+    const st = a.effective_status ?? '';
+    return {
+      externalId: a.id,
+      name: a.name,
+      campaignId: a.campaign_id ?? '',
+      adsetId: a.adset_id ?? null,
+      status: st === 'ACTIVE' ? 'active' : st === 'ARCHIVED' || st === 'DELETED' ? 'archived' : st.includes('PAUSED') ? 'paused' : 'other',
+      thumbnailUrl: a.creative?.thumbnail_url ?? a.creative?.image_url ?? null,
+      body: a.creative?.body ?? null,
+      title: a.creative?.title ?? null,
+      spend: Math.round(num(r?.spend) * rate * 100) / 100,
+      impressions: num(r?.impressions),
+      clicks: num(r?.clicks),
+      installs: (r?.actions ?? []).filter((x) => types.has(x.action_type)).reduce((t, x) => t + num(x.value), 0),
+    };
+  });
 }
 
 const num = (v: string | undefined) => {
@@ -259,6 +300,29 @@ export const metaAds = defineConnector({
         },
         created,
       };
+    },
+    async listAds({ credentials, config, fetch: f, signal }, { campaignId, since, until }) {
+      const graph = new GraphClient(f, credentials, config.apiVersion, signal);
+      const account = await graph.get<AccountInfo>(config.adAccountId, { fields: 'id,currency' });
+      const rate = usdRate(account, config);
+      const parent = campaignId ?? config.adAccountId;
+      const ads: AdRow[] = [];
+      for await (const a of graph.paginate<AdRow>(`${parent}/ads`, {
+        fields: 'id,name,campaign_id,adset_id,effective_status,creative{thumbnail_url,image_url,body,title}',
+        limit: '200',
+      }, 10)) ads.push(a);
+      const insights: AdInsightRow[] = [];
+      for await (const r of graph.paginate<AdInsightRow>(`${parent}/insights`, {
+        level: 'ad',
+        fields: 'ad_id,spend,impressions,clicks,actions',
+        time_range: JSON.stringify({ since, until }),
+        limit: '500',
+      }, 20)) insights.push(r);
+      return mapAds(ads, insights, rate, config.installActionTypes);
+    },
+    async setAdStatus({ credentials, config, fetch: f, signal }, { adId, status }) {
+      const graph = new GraphClient(f, credentials, config.apiVersion, signal);
+      await graph.post(adId, { status: status === 'active' ? 'ACTIVE' : 'PAUSED' });
     },
     async setStatus({ credentials, config, fetch: f, signal }, { campaignId, status }) {
       const graph = new GraphClient(f, credentials, config.apiVersion, signal);

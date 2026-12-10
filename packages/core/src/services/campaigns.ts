@@ -3,6 +3,8 @@ import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { canAccessApp, requireScope, type Actor } from '../actor';
 import type { CoreContext } from '../context';
+import { notFound, badRequest } from '../errors';
+import { loadConnection } from './actions';
 import { addDays, metricsService, today } from './metrics';
 
 export const campaignsQueryInput = z.object({
@@ -83,6 +85,31 @@ export function campaignsService(ctx: CoreContext) {
         })
         .sort((a, b) => b.performance.spend - a.performance.spend);
       return { window: { from, to, days: q.days }, data };
+    },
+
+    /** Ads of one campaign with live performance from the platform (not stored: creatives change often). */
+    async ads(actor: Actor, campaignId: string, raw: { days?: number } = {}) {
+      requireScope(actor, 'campaigns:read');
+      const days = z.number().int().min(1).max(90).default(7).parse(raw.days);
+      const [row] = await db.select().from(tables.campaigns).where(and(eq(tables.campaigns.id, campaignId), eq(tables.campaigns.workspaceId, actor.workspaceId)));
+      if (!row || !canAccessApp(actor, row.appId)) throw notFound('Campaign');
+      const { connector, actionCtx } = await loadConnection(ctx, row.connectionId);
+      if (!connector.campaignActions?.listAds) throw badRequest(`${connector.name} does not list ads yet`);
+      const to = today();
+      const from = addDays(to, -(days - 1));
+      const ads = await connector.campaignActions.listAds(actionCtx, { campaignId: row.externalId, since: from, until: to });
+      return {
+        window: { from, to, days },
+        canChangeStatus: !!connector.campaignActions.setAdStatus,
+        data: ads
+          .map((x) => ({
+            ...x,
+            cpi: x.installs ? x.spend / x.installs : null,
+            ctr: x.impressions ? x.clicks / x.impressions : null,
+            cpm: x.impressions ? (x.spend / x.impressions) * 1000 : null,
+          }))
+          .sort((x, y) => y.spend - x.spend),
+      };
     },
   };
 }

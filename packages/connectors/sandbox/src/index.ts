@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { cents, defineConnector, eachDay, type CampaignRecord, type CommentRecord, type MetricPoint, type PostInsight } from '@orbitry/connector-sdk';
+import { cents, defineConnector, eachDay, type AdRecord, type CampaignRecord, type CommentRecord, type LibraryAd, type MetricPoint, type PostInsight } from '@orbitry/connector-sdk';
 import { z } from 'zod';
 
 /** Deterministic 0..1 noise from a string: the same day always gets the same numbers. */
@@ -76,6 +76,56 @@ export function sandboxComments(postExternalId: string, now = Date.now()): Comme
   return [...out, ...(replies.get(postExternalId) ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+const HOOKS = [
+  'Stop scrolling. This app replaced 4 others on my phone.',
+  'I tried {name} for 30 days. Here is what changed.',
+  'POV: your mornings finally have a system',
+  'The app therapists keep recommending 👀',
+  'Why does nobody talk about this feature?',
+  '{name} just hit #1 in its category. Free for 7 days.',
+  'Rate this setup 1-10 👇',
+  'Me before {name} vs. me after',
+  'Things I wish I knew before downloading {name}',
+  '3 reasons people switch to {name}',
+  'Your phone can do THIS? (no subscription needed to try)',
+  'Day 1 vs Day 100. Same person, different habits.',
+];
+const CTAS = ['Install now', 'Try it free', 'Download', 'Start free trial', 'Get it on the App Store'];
+const PLATFORM_SETS = [['facebook', 'instagram'], ['instagram'], ['facebook', 'instagram', 'audience_network'], ['tiktok']];
+
+/** Fake public ads for an advertiser: some long-running "winners", some fresh tests, some stopped. Stable per name. */
+export function sandboxLibraryAds(term: string, now = Date.now()): LibraryAd[] {
+  const name = term.trim().replace(/w/g, (c) => c.toUpperCase());
+  const n = 6 + Math.floor(noise(term + 'n') * 9);
+  const out: LibraryAd[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = `${term}:${i}`;
+    const ageDays = Math.floor(2 + noise(k + 'age') ** 1.6 * 160);
+    const started = now - ageDays * 86_400_000;
+    const stopped = noise(k + 'stop') < 0.3 ? started + Math.floor(noise(k + 'len') * ageDays) * 86_400_000 : null;
+    const platforms = PLATFORM_SETS[Math.floor(noise(k + 'p') * PLATFORM_SETS.length)]!;
+    out.push({
+      externalId: `sbxad_${createHash('sha256').update(k).digest('hex').slice(0, 12)}`,
+      advertiserId: `sbxpage_${createHash('sha256').update(term).digest('hex').slice(0, 8)}`,
+      advertiserName: name,
+      body: HOOKS[(Math.floor(noise(term + 'h') * HOOKS.length) + i * 5) % HOOKS.length]!.replaceAll('{name}', name),
+      title: CTAS[Math.floor(noise(k + 'cta') * CTAS.length)]!,
+      snapshotUrl: `https://example.com/orbitry-sandbox/ads/${encodeURIComponent(k)}`,
+      videoUrls: [],
+      imageUrls: [],
+      platforms,
+      languages: ['en'],
+      startedAt: new Date(started).toISOString(),
+      stoppedAt: stopped ? new Date(stopped).toISOString() : null,
+      active: !stopped,
+      reach: Math.round((ageDays + 3) * (800 + noise(k + 'r') * 9000)),
+    });
+  }
+  return out;
+}
+
+const adState = new Map<string, 'active' | 'paused'>();
+
 export function sandboxDay(seed: string, date: string, scale: number): MetricPoint[] {
   const out: MetricPoint[] = [];
   // Slow growth plus a weekly rhythm (weekends are better for consumer apps).
@@ -123,7 +173,7 @@ export const sandbox = defineConnector({
   category: 'other',
   name: 'Sandbox',
   description: 'Realistic fake installs, revenue, ad campaigns and publishing. For trying Orbitry and testing integrations; never touches a real platform.',
-  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:insights', 'read:comments'],
+  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:insights', 'read:comments', 'read:ad_library'],
   scope: 'app',
   credentialsSchema: z.object({}),
   configSchema: z.object({
@@ -144,7 +194,62 @@ export const sandbox = defineConnector({
     return { metrics, campaigns };
   },
 
+  adLibrary: {
+    async search(_ctx, input) {
+      const term = input.terms ?? input.advertiserIds?.[0] ?? '';
+      if (!term) return [];
+      let ads = sandboxLibraryAds(term);
+      if (input.activeOnly) ads = ads.filter((a) => a.active);
+      if (input.since) ads = ads.filter((a) => !a.stoppedAt || a.stoppedAt >= input.since!);
+      return ads.slice(0, input.limit ?? 100);
+    },
+  },
+
   campaignActions: {
+    async listAds({ config }, { campaignId, since, until }) {
+      const days = eachDay({ from: since, to: until });
+      const out: AdRecord[] = [];
+      for (const c of CAMPAIGNS) {
+        if (campaignId && campaignId !== c.id) continue;
+        const camp = stateOf(config.seed, c);
+        for (let i = 0; i < 3; i++) {
+          const id = `${c.id}_ad${i}`;
+          const status = adState.get(`${config.seed}:${id}`) ?? 'active';
+          const quality = 0.55 + noise(`${config.seed}${id}q`) * 0.9;
+          let spend = 0;
+          let impressions = 0;
+          let clicks = 0;
+          let installs = 0;
+          if (camp.status === 'active' && status === 'active') {
+            for (const d of days) {
+              const s = (camp.budget / 3) * (0.8 + noise(`${config.seed}${d}${id}`) * 0.4);
+              spend += s;
+              impressions += Math.round(s * 110);
+              clicks += Math.round(s * 110 * 0.014 * quality);
+              installs += Math.round((s / c.cpi) * quality);
+            }
+          }
+          out.push({
+            externalId: id,
+            name: `${c.name.split(' |')[0]} · ${['UGC hook', 'Feature demo', 'Testimonial'][i]}`,
+            campaignId: c.id,
+            adsetId: `${c.id}_set`,
+            status: camp.status === 'paused' ? 'paused' : status,
+            body: HOOKS[(i * 4 + c.id.length) % HOOKS.length]!.replaceAll('{name}', 'Habits'),
+            title: CTAS[i % CTAS.length]!,
+            thumbnailUrl: null,
+            spend: cents(spend),
+            impressions,
+            clicks,
+            installs,
+          });
+        }
+      }
+      return out;
+    },
+    async setAdStatus({ config }, { adId, status }) {
+      adState.set(`${config.seed}:${adId}`, status);
+    },
     async setStatus({ config }, { campaignId, status }) {
       const c = CAMPAIGNS.find((x) => x.id === campaignId);
       if (!c) throw new Error(`Unknown sandbox campaign ${campaignId}`);

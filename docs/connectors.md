@@ -26,7 +26,8 @@ The scaffold is a working connector with a contract test. Change the URLs and ma
 | `capabilities` | What it does. Each one needs its implementation, which `checkConnector` enforces. |
 | `testConnection` | Throw `ConnectorAuthError` for bad credentials, with a message a person can act on. |
 | `sync({range})` | Return `{ metrics, campaigns?, reviews? }` for the UTC days in `range`. Use `mode: 'set'` for synced numbers. `lookbackDays` re-pulls recent days that platforms revise. |
-| `campaignActions` | `setStatus`, `setDailyBudget`, `createCampaign`. Every call goes through Orbitry's guardrails and approvals first. |
+| `campaignActions` | `setStatus`, `setDailyBudget`, `createCampaign`, plus `listAds` (your ads with performance) and `setAdStatus`. Every write goes through Orbitry's guardrails and approvals first. |
+| `adLibrary.search` | Public ads from a transparency library (capability `read:ad_library`): terms or advertiser ids in, `LibraryAd[]` out. Orbitry filters out other advertisers' keyword hits and stores the rest per competitor. |
 | `reviewActions`, `publisher`, `handleWebhook` | Review replies, content publishing, and push events. |
 | `publisher.insights(ids)` | Lifetime counters for published posts (capability `read:insights`): views, reach, likes, comments, shares, saves, watch time. Leave out what the platform lacks. Up to 50 ids per call. |
 | `publisher.comments` | `list`, `reply` and `maxReplyLength` (capability `read:comments`). Return top-level comments; mark the account's own with `mine: true`. Replies go through guardrails as `comment.reply`. |

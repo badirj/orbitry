@@ -23,6 +23,8 @@ export function startScheduler(core: Core, opts: SchedulerOptions) {
       await core.idempotency.purge();
       const engagement = await core.engagement.refresh();
       if (engagement.insights || engagement.newComments) core.ctx.logger.info('engagement refreshed', engagement);
+      const scans = await core.competitors.scanDue();
+      if (scans.some((s) => s.added || s.errors.length)) core.ctx.logger.info('competitor ads scanned', { scans });
       const expired = await core.actions.expirePending();
       if (expired) core.ctx.logger.info('expired pending action requests', { expired });
       const results = await core.sync.runDue(opts.intervalMinutes);
