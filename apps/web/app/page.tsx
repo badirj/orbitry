@@ -1,80 +1,220 @@
 'use client';
 
+import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CountUp, Item, Sparkline, Stagger } from '@/components/motion';
 import { Shell } from '@/components/Shell';
+import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 
-interface App {
-  id: string;
-  name: string;
-  iosBundleId: string | null;
-  androidPackage: string | null;
+interface Kpi { total: number; previous: number; series: number[] }
+interface Home {
+  period: { from: string; to: string; days: number };
+  apps: { id: string; name: string; revenue: number; spend: number; installs: number }[];
+  kpis: Record<string, Kpi>;
+  upcoming: { id: string; title: string | null; caption: string; at: string }[];
+  pendingApprovals: number;
+  unansweredReviews: number;
+  posting: { streakWeeks: number; publishedThisWeek: number };
 }
 
-export default function Home() {
-  return <Shell>{(me) => <Apps canWrite={me.canWrite} />}</Shell>;
+const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+};
+
+export default function HomePage() {
+  return <Shell>{(me) => <Dashboard canWrite={me.canWrite} name={me.user?.name ?? me.user?.email?.split('@')[0] ?? ''} />}</Shell>;
 }
 
-function Apps({ canWrite }: { canWrite: boolean }) {
-  const [apps, setApps] = useState<App[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = () => api<{ data: App[] }>('/apps').then((r) => setApps(r.data));
+function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
+  const [home, setHome] = useState<Home | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const load = () => api<Home>('/home').then(setHome);
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    load().catch((e) => toast('err', e.message));
   }, []);
 
-  async function create(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formEl = e.currentTarget;
-    const f = Object.fromEntries(new FormData(formEl)) as Record<string, string>;
+  async function tryDemo() {
+    setBusy(true);
     try {
-      await api('/apps', {
-        method: 'POST',
-        body: { name: f.name, iosBundleId: f.iosBundleId || null, androidPackage: f.androidPackage || null },
-      });
-      formEl.reset();
-      setError(null);
+      const app = await api<{ id: string }>('/apps', { method: 'POST', body: { name: 'Demo app' } });
+      const con = await api<{ id: string }>('/connections', { method: 'POST', body: { provider: 'sandbox', appId: app.id, name: 'Sandbox', credentials: {}, config: { seed: 'demo' } } });
+      await api(`/connections/${con.id}/sync`, { method: 'POST' });
+      toast('ok', 'Demo app ready with 60 days of sandbox data');
       await load();
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (e) {
+      toast('err', (e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
+  if (!home) return null;
+  const k = home.kpis;
+  const has = Object.keys(k).length > 0 && (k.revenue?.total || k.spend?.total || k.installs?.total);
+  const roasSeries = k.revenue && k.spend ? k.revenue.series.map((r, i) => (k.spend!.series[i] ? r / k.spend!.series[i]! : 0)) : [];
+  const roas = k.spend?.total ? k.revenue!.total / k.spend.total : 0;
+  const roasPrev = k.spend?.previous ? k.revenue!.previous / k.spend.previous : 0;
+
+  const cards: { key: string; label: string; value: number; prev: number; series: number[]; fmt: (n: number) => string; color: string; inverse?: boolean }[] = has
+    ? [
+        { key: 'revenue', label: 'Revenue', value: k.revenue!.total, prev: k.revenue!.previous, series: k.revenue!.series, fmt: usd, color: '#34d399' },
+        { key: 'spend', label: 'Ad spend', value: k.spend!.total, prev: k.spend!.previous, series: k.spend!.series, fmt: usd, color: '#a78bfa', inverse: true },
+        { key: 'roas', label: 'ROAS', value: roas, prev: roasPrev, series: roasSeries, fmt: (n) => `${n.toFixed(2)}×`, color: '#22d3ee' },
+        { key: 'installs', label: 'Installs', value: k.installs!.total, prev: k.installs!.previous, series: k.installs!.series, fmt: (n) => Math.round(n).toLocaleString(), color: '#f472b6' },
+        { key: 'trials', label: 'Trials started', value: k.trials_started!.total, prev: k.trials_started!.previous, series: k.trials_started!.series, fmt: (n) => Math.round(n).toLocaleString(), color: '#fbbf24' },
+        { key: 'dau', label: 'Active users', value: k.active_users!.total, prev: 0, series: k.active_users!.series, fmt: (n) => Math.round(n).toLocaleString(), color: '#60a5fa' },
+      ]
+    : [];
+  const maxRevenue = Math.max(...home.apps.map((a) => a.revenue), 1);
+
   return (
     <>
-      <h1>Apps</h1>
-      <p className="muted">Each app collects metrics from its connected sources.</p>
-      <div className="list" style={{ marginTop: 20 }}>
-        {apps?.length === 0 && <p className="muted">No apps yet. Add your first one below.</p>}
-        {apps?.map((a) => (
-          <Link key={a.id} href={`/apps/${a.id}`} className="card row" style={{ textDecoration: 'none' }}>
-            <strong className="grow">{a.name}</strong>
-            <span className="muted">{[a.iosBundleId, a.androidPackage].filter(Boolean).join(' · ')}</span>
-          </Link>
-        ))}
+      <div className="row" style={{ alignItems: 'flex-end', marginTop: 8 }}>
+        <div className="grow">
+          <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            {greeting()}
+            {name && `, ${name}`}
+          </motion.h1>
+          <p className="muted" style={{ margin: 0 }}>
+            Last {home.period.days} days · {home.period.from} → {home.period.to}, compared with the {home.period.days} days before
+          </p>
+        </div>
+        {home.posting.streakWeeks > 0 && (
+          <motion.div className="card streak" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', delay: 0.3 }} style={{ padding: '10px 14px' }}>
+            <motion.span animate={{ scale: [1, 1.18, 1] }} transition={{ repeat: Infinity, duration: 1.8 }}>
+              🔥
+            </motion.span>
+            {home.posting.streakWeeks}-week posting streak
+          </motion.div>
+        )}
       </div>
-      {canWrite && (
-        <>
-          <h2>Add an app</h2>
-          <form className="stack card" onSubmit={create}>
-            <label>
-              Name
-              <input name="name" required />
-            </label>
-            <label>
-              iOS bundle id
-              <input name="iosBundleId" placeholder="com.example.app" />
-            </label>
-            <label>
-              Android package
-              <input name="androidPackage" placeholder="com.example.app" />
-            </label>
-            <button className="primary">Add app</button>
-          </form>
-        </>
+
+      {!has ? (
+        <motion.div className="card glow" style={{ marginTop: 28, padding: 32, textAlign: 'center' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="orb" style={{ margin: '0 auto 18px' }} />
+          <h2 style={{ marginTop: 0, fontSize: 20 }}>
+            Your growth cockpit is <span className="gradient-text">ready</span>
+          </h2>
+          <p className="muted" style={{ maxWidth: 520, margin: '0 auto 20px' }}>
+            Connect App Store, Play, RevenueCat and your ad networks to see revenue, spend and installs in one place, or look around with realistic sandbox data first.
+          </p>
+          {canWrite && (
+            <div className="row" style={{ justifyContent: 'center' }}>
+              <button className="primary" onClick={tryDemo} disabled={busy}>
+                {busy ? 'Setting up…' : 'Try it with sandbox data'}
+              </button>
+              <Link href="/apps">
+                <button>Add your app</button>
+              </Link>
+            </div>
+          )}
+        </motion.div>
+      ) : (
+        <Stagger className="grid" style={{ marginTop: 24, gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+          {cards.map((c) => {
+            const delta = c.prev ? ((c.value - c.prev) / c.prev) * 100 : null;
+            const good = delta !== null && (c.inverse ? delta < 0 : delta > 0);
+            return (
+              <Item key={c.key} className="card kpi interactive">
+                <span className="label">
+                  <span style={{ width: 7, height: 7, borderRadius: 9, background: c.color, boxShadow: `0 0 10px ${c.color}` }} />
+                  {c.label}
+                </span>
+                <span className="value">
+                  <CountUp value={c.value} format={c.fmt} />
+                </span>
+                <span className={`delta ${delta === null ? 'muted' : good ? 'up' : 'down'}`}>
+                  {delta === null ? 'latest day' : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)}% vs previous`}
+                </span>
+                <Sparkline data={c.series} color={c.color} id={c.key} />
+              </Item>
+            );
+          })}
+        </Stagger>
       )}
-      {error && <p className="error">{error}</p>}
+
+      <div className="grid-2" style={{ marginTop: 14 }}>
+        <Stagger delay={0.2}>
+          <Item className="card">
+            <div className="row">
+              <strong className="grow">Apps</strong>
+              <Link href="/apps" className="muted" style={{ fontSize: 12 }}>
+                All apps →
+              </Link>
+            </div>
+            <div className="list" style={{ marginTop: 12 }}>
+              {home.apps.length === 0 && <span className="muted">No apps yet.</span>}
+              {home.apps.map((a, i) => (
+                <Link key={a.id} href={`/apps/${a.id}`} style={{ textDecoration: 'none' }}>
+                  <div className="row" style={{ padding: '8px 0' }}>
+                    <span className="brand-mark" style={{ width: 30, height: 30, fontSize: 13, filter: `hue-rotate(${i * 55}deg)` }}>
+                      {a.name[0]}
+                    </span>
+                    <div className="grow">
+                      <div>{a.name}</div>
+                      <div style={{ height: 4, borderRadius: 4, background: 'var(--panel-hover)', marginTop: 6, overflow: 'hidden' }}>
+                        <motion.div
+                          style={{ height: '100%', background: 'var(--grad)', borderRadius: 4 }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${(a.revenue / maxRevenue) * 100}%` }}
+                          transition={{ duration: 1, delay: 0.3 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                        />
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      <div>{usd(a.revenue)}</div>
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        {usd(a.spend)} spend · {a.installs.toLocaleString()} installs
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Item>
+        </Stagger>
+
+        <Stagger delay={0.3} className="list">
+          <Item className="card">
+            <strong>Waiting on you</strong>
+            <div className="list" style={{ marginTop: 10 }}>
+              <Link href="/approvals" className="row" style={{ textDecoration: 'none' }}>
+                <span className="grow muted">Approvals</span>
+                <span className={`badge ${home.pendingApprovals ? 'pending' : ''}`}>{home.pendingApprovals}</span>
+              </Link>
+              <Link href="/reviews" className="row" style={{ textDecoration: 'none' }}>
+                <span className="grow muted">Unanswered reviews (7d)</span>
+                <span className="badge">{home.unansweredReviews}</span>
+              </Link>
+            </div>
+          </Item>
+          <Item className="card">
+            <div className="row">
+              <strong className="grow">Up next</strong>
+              <Link href="/calendar" className="muted" style={{ fontSize: 12 }}>
+                Calendar →
+              </Link>
+            </div>
+            <div className="list" style={{ marginTop: 10 }}>
+              {home.upcoming.length === 0 && <span className="muted">Nothing scheduled. Queue a post from the calendar.</span>}
+              {home.upcoming.map((p) => (
+                <div key={p.id} className="row" style={{ alignItems: 'flex-start' }}>
+                  <span className="badge scheduled" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {new Date(p.at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                  <span className="grow" style={{ fontSize: 13 }}>{(p.title || p.caption).slice(0, 70)}</span>
+                </div>
+              ))}
+              <span className="muted" style={{ fontSize: 12 }}>{home.posting.publishedThisWeek} published this week</span>
+            </div>
+          </Item>
+        </Stagger>
+      </div>
     </>
   );
 }

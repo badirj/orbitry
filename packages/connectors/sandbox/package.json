@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-sandbox",
+  "version": "0.1.0",
+  "description": "Sandbox connector for Orbitry: realistic fake metrics, campaigns and publishing, no real platform.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

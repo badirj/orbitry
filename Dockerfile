@@ -25,6 +25,7 @@ COPY packages/connectors/meta-ads/package.json packages/connectors/meta-ads/
 COPY packages/connectors/posthog/package.json packages/connectors/posthog/
 COPY packages/connectors/postiz/package.json packages/connectors/postiz/
 COPY packages/connectors/revenuecat/package.json packages/connectors/revenuecat/
+COPY packages/connectors/sandbox/package.json packages/connectors/sandbox/
 COPY packages/connectors/tiktok-ads/package.json packages/connectors/tiktok-ads/
 COPY packages/connectors/tiktok-content/package.json packages/connectors/tiktok-content/
 COPY packages/connectors/youtube/package.json packages/connectors/youtube/

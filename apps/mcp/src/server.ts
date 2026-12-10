@@ -412,6 +412,32 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
       },
       run(async (a) => core.actions.propose(actor, { kind: 'content.publish', params: { postId: a.postId, scheduledAt: a.scheduledAt }, reason: a.reason })),
     );
+    server.registerTool(
+      'queue_post',
+      {
+        title: 'Queue a post in the next free slot',
+        description: "Put a draft in the workspace's next free posting slot (get_calendar shows them) and ask to publish it then. Goes through guardrails like publish_post.",
+        inputSchema: { postId: z.string(), reason: z.string().optional() },
+        annotations: write,
+      },
+      run(async (a) => core.calendar.queue(actor, a.postId, a.reason)),
+    );
+  }
+  if (can('content:read')) {
+    server.registerTool(
+      'get_calendar',
+      {
+        title: 'Content calendar',
+        description: 'Posts (drafts with a planned time, scheduled, published) and free posting slots between two ISO times (max 62 days). Defaults to the next 14 days.',
+        inputSchema: { from: z.string().optional(), to: z.string().optional(), appId: z.string().optional() },
+        annotations: readOnly,
+      },
+      run(async (a) => {
+        const from = a.from ?? new Date().toISOString();
+        const to = a.to ?? new Date(Date.parse(from) + 14 * 86_400_000).toISOString();
+        return core.calendar.view(actor, { from, to, appId: a.appId });
+      }),
+    );
   }
 
   if (can('connections:read')) {

@@ -8,6 +8,9 @@ import type { VideoRenderer } from './video';
 import { videosService } from './services/videos';
 import { attributionService } from './services/attribution';
 import { guardedFetch } from './net';
+import { calendarService } from './services/calendar';
+import { homeService } from './services/home';
+import { idempotencyService } from './services/idempotency';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
@@ -86,6 +89,9 @@ export function createCore(opts: CoreOptions) {
     content: contentService(ctx),
     videos: videosService(ctx),
     attribution: attributionService(ctx),
+    calendar: calendarService(ctx),
+    home: homeService(ctx),
+    idempotency: idempotencyService(ctx),
   };
 }
 

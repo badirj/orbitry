@@ -226,6 +226,25 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return next();
   });
 
+  // Idempotency-Key on writes: safe retries for API clients and agents (same key, same answer).
+  api.use('*', async (c, next) => {
+    const key = c.req.header('idempotency-key');
+    if (!key || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)) return next();
+    const raw = Buffer.from(await c.req.arrayBuffer()).toString('base64');
+    const started = await core.idempotency.begin(c.get('actor'), key, { method: c.req.method, path: c.req.path, body: raw });
+    if (started.kind === 'replay') {
+      c.header('idempotent-replayed', 'true');
+      return started.body ? c.body(started.body, started.status as 200, { 'content-type': 'application/json' }) : c.body(null, started.status as 204);
+    }
+    try {
+      await next();
+    } finally {
+      const status = c.res?.status ?? 500;
+      const body = c.res && status !== 204 ? await c.res.clone().text() : '';
+      await core.idempotency.finish(started.id, c.error ? 500 : status, body);
+    }
+  });
+
   api.get('/me', (c) => {
     const actor = c.get('actor');
     const session = c.get('session');
@@ -367,6 +386,22 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/apps/:id/sdk', async (c) => c.json(await core.attribution.sdkConfig(c.get('actor'), c.req.param('id'))));
   api.post('/apps/:id/sdk/rotate', async (c) => c.json(await core.attribution.sdkConfig(c.get('actor'), c.req.param('id'), true)));
   api.get('/apps/:id/installs', async (c) => c.json({ data: await core.attribution.installs(c.get('actor'), c.req.param('id')) }));
+
+  // Home and calendar
+  api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'))));
+  api.get('/calendar', async (c) =>
+    c.json(await core.calendar.view(c.get('actor'), { from: c.req.query('from') ?? '', to: c.req.query('to') ?? '', appId: c.req.query('appId') })),
+  );
+  api.get('/calendar/posting', async (c) => c.json(await core.calendar.getPosting(c.get('actor'))));
+  api.put('/calendar/posting', async (c) => c.json(await core.calendar.setPosting(c.get('actor'), await c.req.json())));
+  api.post('/posts/:id/queue', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { reason?: string };
+    return c.json(await core.calendar.queue(c.get('actor'), c.req.param('id'), body.reason), 202);
+  });
+  api.post('/posts/:id/move', async (c) => {
+    const body = z.object({ at: z.string() }).parse(await c.req.json());
+    return c.json(await core.calendar.move(c.get('actor'), c.req.param('id'), body.at));
+  });
 
   // Video templates
   api.get('/video/templates', (c) => c.json({ data: core.videos.templates() }));

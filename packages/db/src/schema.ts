@@ -307,6 +307,8 @@ export const workspaceSettings = pgTable('workspace_settings', {
   guardrails: jsonb('guardrails').$type<Record<string, unknown>>().notNull().default({}),
   /** Encrypted: Slack-compatible incoming webhook URL. */
   notifyWebhookEnc: text('notify_webhook_enc'),
+  /** Posting schedule: IANA timezone and weekly slots ({ day: 0-6 (Sunday 0), time: 'HH:MM' }). */
+  posting: jsonb('posting').$type<{ timezone: string; slots: { day: number; time: string }[] }>(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -441,6 +443,8 @@ export const posts = pgTable(
     caption: text('caption').notNull().default(''),
     status: text('status', { enum: ['draft', 'scheduled', 'publishing', 'published', 'partial', 'failed'] }).notNull(),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+    /** Where a draft sits on the calendar before it is scheduled. */
+    plannedAt: timestamp('planned_at', { withTimezone: true }),
     createdBy: text('created_by'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -527,3 +531,22 @@ export const auditLog = pgTable(
   (t) => [index('audit_log_workspace_idx').on(t.workspaceId, t.createdAt)],
 );
 
+
+/** Replayed responses for Idempotency-Key requests (24 h). */
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** sha256 of actor + key. */
+    keyHash: text('key_hash').notNull(),
+    /** method + path + body hash: reusing a key for a different request is an error. */
+    fingerprint: text('fingerprint').notNull(),
+    status: integer('status'),
+    body: text('body'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('idempotency_keys_key_idx').on(t.keyHash), index('idempotency_keys_created_idx').on(t.createdAt)],
+);

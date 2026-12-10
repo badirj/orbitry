@@ -1,0 +1,102 @@
+'use client';
+
+import { AnimatePresence, motion } from 'motion/react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '@/lib/api';
+
+interface Cmd { id: string; group: string; label: string; hint?: string; run: () => void }
+
+export const NAV: { href: string; label: string; icon: string; section: string }[] = [
+  { href: '/', label: 'Home', icon: '◉', section: 'Overview' },
+  { href: '/apps', label: 'Apps', icon: '▦', section: 'Overview' },
+  { href: '/calendar', label: 'Calendar', icon: '▤', section: 'Overview' },
+  { href: '/content', label: 'Content', icon: '✦', section: 'Grow' },
+  { href: '/reviews', label: 'Reviews', icon: '★', section: 'Grow' },
+  { href: '/approvals', label: 'Approvals', icon: '✓', section: 'Grow' },
+  { href: '/rules', label: 'Rules', icon: '⚡', section: 'Grow' },
+  { href: '/connectors', label: 'Connectors', icon: '⌁', section: 'Platform' },
+  { href: '/settings/api-keys', label: 'API keys & MCP', icon: '⌘', section: 'Platform' },
+  { href: '/settings/team', label: 'Team', icon: '☺', section: 'Platform' },
+  { href: '/settings/guardrails', label: 'Guardrails', icon: '⛨', section: 'Platform' },
+];
+
+/** ⌘K / Ctrl+K: jump anywhere, open any app. */
+export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const [apps, setApps] = useState<{ id: string; name: string }[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setQ('');
+    setSel(0);
+    api<{ data: { id: string; name: string }[] }>('/apps').then((r) => setApps(r.data)).catch(() => {});
+    setTimeout(() => input.current?.focus(), 10);
+  }, [open]);
+
+  const go = (href: string) => () => {
+    onClose();
+    router.push(href);
+  };
+  const cmds = useMemo<Cmd[]>(
+    () => [
+      ...NAV.map((n) => ({ id: n.href, group: 'Go to', label: n.label, hint: n.icon, run: go(n.href) })),
+      ...apps.map((a) => ({ id: a.id, group: 'Apps', label: a.name, hint: '▦', run: go(`/apps/${a.id}`) })),
+      { id: 'new-post', group: 'Create', label: 'New post', hint: '+', run: go('/content') },
+      { id: 'new-video', group: 'Create', label: 'Render a video', hint: '▶', run: go('/content#videos') },
+      { id: 'new-rule', group: 'Create', label: 'Automation rule', hint: '⚡', run: go('/rules') },
+      { id: 'new-app', group: 'Create', label: 'Add an app', hint: '+', run: go('/apps') },
+    ],
+    [apps],
+  );
+  const shown = cmds.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()) || c.group.toLowerCase().includes(q.toLowerCase()));
+
+  function onKey(e: React.KeyboardEvent) {
+    if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(s + 1, shown.length - 1)));
+    else if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(s - 1, 0)));
+    else if (e.key === 'Enter') shown[sel]?.run();
+    else if (e.key === 'Escape') onClose();
+  }
+
+  let lastGroup = '';
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="overlay" onMouseDown={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+          <motion.div
+            className="palette"
+            role="dialog"
+            aria-label="Command palette"
+            onMouseDown={(e) => e.stopPropagation()}
+            initial={{ opacity: 0, y: -12, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+          >
+            <input ref={input} autoFocus value={q} onChange={(e) => (setQ(e.target.value), setSel(0))} onKeyDown={onKey} placeholder="Search pages, apps, actions…" />
+            <div className="items">
+              {shown.length === 0 && <div className="group">Nothing found</div>}
+              {shown.map((c, i) => {
+                const header = c.group !== lastGroup ? <div className="group">{c.group}</div> : null;
+                lastGroup = c.group;
+                return (
+                  <div key={c.id}>
+                    {header}
+                    <div className={`item ${i === sel ? 'on' : ''}`} onMouseEnter={() => setSel(i)} onClick={c.run}>
+                      {i === sel && <motion.div layoutId="palette-hl" className="hl" transition={{ type: 'spring', stiffness: 600, damping: 40 }} />}
+                      <span style={{ width: 18, textAlign: 'center' }}>{c.hint}</span>
+                      <span>{c.label}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

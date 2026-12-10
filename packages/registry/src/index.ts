@@ -17,6 +17,7 @@ import { adjust } from '@orbitry/connector-adjust';
 import { posthog } from '@orbitry/connector-posthog';
 import { amplitude } from '@orbitry/connector-amplitude';
 import { ga4 } from '@orbitry/connector-ga4';
+import { sandbox } from '@orbitry/connector-sandbox';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
 
@@ -47,6 +48,7 @@ export const builtinConnectors: AnyConnector[] = [
   posthog as unknown as AnyConnector,
   amplitude as unknown as AnyConnector,
   ga4 as unknown as AnyConnector,
+  sandbox as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);

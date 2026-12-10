@@ -72,6 +72,25 @@ Try `dryRun: true` to see the decision without recording anything. **Rules** ("i
 
 For a local stdio server that reads the database directly: `ORBITRY_API_KEY=orb_... ORBITRY_SECRET_KEY=... npm run mcp:stdio`.
 
+## Try it in one click
+
+On a fresh install, the Home screen offers **Try it with sandbox data**. It creates a demo app on the built-in `sandbox` connector, which provides 60 days of realistic installs, revenue, trials, active users and three ad campaigns.
+
+Everything is fake and deterministic. Pausing and budget changes take effect, and publishing succeeds instantly. To test failure handling, set `options.simulate` to `failed` or `processing`. Use the sandbox to demo Orbitry or to build against the API without real accounts.
+
+## Content calendar and queue
+
+- **Posting slots:** set them per workspace, in its timezone, for example weekdays at 09:00 and 18:00.
+- **Queue:** "Add to queue" (REST `POST /v1/posts/:id/queue`, MCP `queue_post`) puts a draft in the next free slot and asks to publish it then. The request goes through guardrails and approvals like any other write.
+- **Calendar:** drag posts between days and slots, with mouse or touch. Drafts move freely. Approved posts can be rescheduled.
+- **Pending approvals:** a pending approval follows the post when you move it.
+
+## Safe retries: Idempotency-Key
+
+Send `Idempotency-Key: <unique string>` on any write. A retry with the same key gets the original response back, with the header `Idempotent-Replayed: true`. Reusing the key for a different request returns `409`. Keys are kept for 24 hours.
+
+This makes it safe for agents and job runners to retry a "create campaign" or "publish" after a timeout.
+
 ## Install attribution (MMP-lite)
 
 Orbitry can attribute first opens itself, without an outside MMP, advertising ids or fingerprinting:
@@ -116,6 +135,8 @@ GET/POST /v1/rules                GET /v1/rules/:id/preview
 GET/PATCH /v1/settings            (guardrails, notification webhook)
 GET  /v1/reviews?maxRating=2&unanswered=true
 POST /v1/assets (multipart file)  GET/POST /v1/posts   POST /v1/posts/:id/publish {scheduledAt?}
+GET  /v1/home                     GET /v1/calendar?from&to   PUT /v1/calendar/posting
+POST /v1/posts/:id/queue          POST /v1/posts/:id/move {at}
 GET  /v1/links  POST /v1/links    GET /v1/apps/:id/sdk    GET /v1/apps/:id/installs
 GET  /v1/video/templates          POST /v1/video/renders {template, props, assets, variants}
 GET  /v1/members                  POST /v1/invites

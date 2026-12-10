@@ -24,6 +24,7 @@
     "@orbitry/connector-adjust": "*",
     "@orbitry/connector-posthog": "*",
     "@orbitry/connector-amplitude": "*",
-    "@orbitry/connector-ga4": "*"
+    "@orbitry/connector-ga4": "*",
+    "@orbitry/connector-sandbox": "*"
   }
 }

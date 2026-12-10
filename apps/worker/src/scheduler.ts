@@ -20,6 +20,7 @@ export function startScheduler(core: Core, opts: SchedulerOptions) {
     try {
       const content = await core.content.runDue();
       if (content.published) core.ctx.logger.info('published scheduled posts', content);
+      await core.idempotency.purge();
       const expired = await core.actions.expirePending();
       if (expired) core.ctx.logger.info('expired pending action requests', { expired });
       const results = await core.sync.runDue(opts.intervalMinutes);

@@ -38,8 +38,11 @@ const postInput = z.object({
   title: z.string().trim().max(200).nullish(),
   caption: z.string().max(5000).default(''),
   targets: z.array(targetInput).min(1).max(20),
+  /** Calendar position for a draft (ISO time). */
+  plannedAt: z.iso.datetime({ offset: true }).nullish(),
 });
-const postPatch = postInput.partial();
+// Not postInput.partial(): partial() keeps `.default('')`, so a patch without caption would wipe it.
+const postPatch = postInput.extend({ caption: z.string().max(5000).optional() }).partial();
 
 type PostRow = typeof tables.posts.$inferSelect;
 type TargetRow = typeof tables.postTargets.$inferSelect;
@@ -227,6 +230,7 @@ export function contentService(ctx: CoreContext) {
         assetId: asset?.id ?? null,
         title: input.title ?? null,
         caption: input.caption,
+        plannedAt: input.plannedAt ? new Date(input.plannedAt) : null,
         status: 'draft',
         createdBy: actorRef(actor).actorId,
       });
@@ -257,6 +261,7 @@ export function contentService(ctx: CoreContext) {
           assetId: asset?.id ?? null,
           title: patch.title === undefined ? post.title : patch.title,
           caption: patch.caption ?? post.caption,
+          plannedAt: patch.plannedAt === undefined ? post.plannedAt : patch.plannedAt ? new Date(patch.plannedAt) : null,
           updatedAt: new Date(),
         })
         .where(eq(p.id, id));
@@ -294,6 +299,18 @@ export function contentService(ctx: CoreContext) {
         .returning();
       if (!row) throw conflict('Post is no longer a draft');
       return row;
+    },
+
+    /** Move an already-approved scheduled post to another time. Its approval covered the content, not the minute. */
+    async reschedule(actor: Actor, id: string, at: Date) {
+      requireScope(actor, 'content:write');
+      const post = await postOf(actor, id);
+      if (post.status !== 'scheduled') throw conflict(`Only scheduled posts can be moved (post is ${post.status})`);
+      if (at.getTime() < Date.now() - 60_000) throw badRequest('Pick a time in the future');
+      const [row] = await db.update(p).set({ scheduledAt: at, updatedAt: new Date() }).where(and(eq(p.id, id), eq(p.status, 'scheduled'))).returning();
+      if (!row) throw conflict('Post started publishing');
+      await audit.record(actor, 'post.rescheduled', { type: 'post', id }, { from: post.scheduledAt, to: at.toISOString() });
+      return present(row);
     },
 
     /** Start a publishing run in the background (uploads can take minutes). Runs are chained, never parallel. */

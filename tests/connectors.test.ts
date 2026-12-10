@@ -10,11 +10,12 @@ describe('connector catalogue', () => {
     await t.req('POST', '/v1/auth/signup', { email: 'a@b.co', password: '12345678' });
     const res = await t.req('GET', '/v1/connectors');
     expect(res.json.data.map((c: any) => c.id).sort()).toEqual(
-      ['app-store-connect', 'apple-ads', 'appsflyer', 'google-ads', 'google-play', 'meta-ads', 'revenuecat', 'tiktok-ads', 'youtube', 'instagram', 'tiktok-content', 'postiz', 'adjust', 'posthog', 'amplitude', 'ga4'].sort(),
+      ['app-store-connect', 'apple-ads', 'appsflyer', 'google-ads', 'google-play', 'meta-ads', 'revenuecat', 'tiktok-ads', 'youtube', 'instagram', 'tiktok-content', 'postiz', 'adjust', 'posthog', 'amplitude', 'ga4', 'sandbox'].sort(),
     );
     for (const c of res.json.data) {
       expect(c.credentialsSchema.type).toBe('object');
-      expect(Object.keys(c.credentialsSchema.properties ?? {}).length).toBeGreaterThan(0);
+      // The sandbox needs no credentials on purpose; every real platform does.
+      if (c.id !== 'sandbox') expect(Object.keys(c.credentialsSchema.properties ?? {}).length).toBeGreaterThan(0);
       expect(c.supportsSync || c.supportsWebhooks || c.supportsPublishing).toBe(true);
     }
     const byId = Object.fromEntries(res.json.data.map((c: any) => [c.id, c]));
