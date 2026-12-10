@@ -2,6 +2,7 @@ import { tables } from '@orbitry/db';
 import { and, asc, count, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { requireScope, hasScope, canAccessApp, type Actor } from '../actor';
 import type { CoreContext } from '../context';
+import { engagementService } from './engagement';
 import { addDays, metricsService, today } from './metrics';
 
 const SERIES = ['revenue', 'spend', 'installs', 'ad_installs', 'attributed_installs', 'trials_started', 'active_users'] as const;
@@ -10,6 +11,7 @@ const SERIES = ['revenue', 'spend', 'installs', 'ad_installs', 'attributed_insta
 export function homeService(ctx: CoreContext) {
   const { db } = ctx;
   const metrics = metricsService(ctx);
+  const engagement = engagementService(ctx);
 
   return {
     async summary(actor: Actor, days = 14) {
@@ -90,6 +92,10 @@ export function homeService(ctx: CoreContext) {
             .where(and(eq(tables.reviews.workspaceId, actor.workspaceId), isNull(tables.reviews.replyBody), gte(tables.reviews.reviewedAt, new Date(Date.now() - 7 * 86_400_000))))
         : [{ n: 0 }];
 
+      const content = hasScope(actor, 'content:read')
+        ? await Promise.all([engagement.topPosts(actor, { days: 30, sort: 'views', limit: 3 }), engagement.openCount(actor.workspaceId)])
+        : null;
+
       return {
         period: { from, to, previousFrom: prevFrom, previousTo: prevTo, days },
         apps: apps.map((a) => ({ id: a.id, name: a.name, iconUrl: a.iconUrl, ...(byApp.find((b) => b.appId === a.id) ?? { revenue: 0, spend: 0, installs: 0 }) })),
@@ -98,6 +104,9 @@ export function homeService(ctx: CoreContext) {
         pendingApprovals: pending?.n ?? 0,
         unansweredReviews: unanswered?.n ?? 0,
         posting: { streakWeeks, publishedThisWeek },
+        topPosts: content?.[0].data ?? [],
+        contentTotals: content?.[0].totals ?? null,
+        openComments: content?.[1] ?? 0,
       };
     },
   };

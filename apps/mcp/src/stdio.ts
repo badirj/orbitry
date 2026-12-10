@@ -6,7 +6,7 @@
  *
  * If you run the hosted API, prefer the remote endpoint (`<ORBITRY_PUBLIC_URL>/mcp`) instead.
  */
-import { createCore, silentLogger } from '@orbitry/core';
+import { aiFromEnv, createCore, silentLogger } from '@orbitry/core';
 import { createDb } from '@orbitry/db';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpServer } from './server';
@@ -21,7 +21,7 @@ if (!apiKey || !secretKey) {
 const handle = createDb({ url: process.env.DATABASE_URL || undefined });
 await handle.migrate();
 // stdout is the protocol channel: keep logs off it.
-const core = createCore({ db: handle.db, secretKey, logger: silentLogger });
+const core = createCore({ db: handle.db, secretKey, logger: silentLogger, ai: aiFromEnv() });
 const actor = await core.apiKeys.authenticate(apiKey);
 if (!actor) {
   console.error('Invalid, revoked or expired ORBITRY_API_KEY');

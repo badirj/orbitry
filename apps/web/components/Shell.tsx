@@ -18,16 +18,29 @@ export interface Me {
 // Kept between pages so navigation never flashes a skeleton.
 let cachedMe: Me | null = null;
 let cachedPending = 0;
+let cachedInbox = 0;
 
 export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(cachedMe);
   const [pending, setPending] = useState(cachedPending);
+  const [inbox, setInbox] = useState(cachedInbox);
   const [palette, setPalette] = useState(false);
   const path = usePathname();
 
   useEffect(() => {
     api<Me>('/me').then((m) => setMe((cachedMe = m))).catch(() => {});
     api<{ data: unknown[] }>('/actions?status=pending').then((r) => setPending((cachedPending = r.data.length))).catch(() => {});
+    api<{ open: number }>('/comments?limit=1').then((r) => setInbox((cachedInbox = r.open))).catch(() => {});
+  }, [path]);
+  // Pages announce handled items so the sidebar counts stay true without a reload.
+  useEffect(() => {
+    const onCounts = (e: Event) => {
+      const d = (e as CustomEvent<{ inbox?: number; pending?: number }>).detail ?? {};
+      if (d.inbox !== undefined) setInbox((cachedInbox = d.inbox));
+      if (d.pending !== undefined) setPending((cachedPending = d.pending));
+    };
+    window.addEventListener('orbitry:counts', onCounts);
+    return () => window.removeEventListener('orbitry:counts', onCounts);
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,9 +79,9 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
                   {active && <motion.span layoutId="nav-pill" className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <span className="icon">{n.icon}</span>
                   {n.label}
-                  {n.href === '/approvals' && pending > 0 && (
-                    <motion.span className="count" initial={{ scale: 0 }} animate={{ scale: 1 }}>
-                      {pending}
+                  {((n.href === '/approvals' && pending > 0) || (n.href === '/inbox' && inbox > 0)) && (
+                    <motion.span key={n.href === '/inbox' ? inbox : pending} className="count" initial={{ scale: 0 }} animate={{ scale: 1 }}>
+                      {n.href === '/inbox' ? inbox : pending}
                     </motion.span>
                   )}
                 </Link>

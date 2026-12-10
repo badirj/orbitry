@@ -57,6 +57,8 @@ Any MCP client that speaks Streamable HTTP works. A key only sees the tools its 
 | `list_assets`, `list_posts` / `create_post`, `publish_post` | `content:read` / `content:write` |
 | `list_video_templates`, `list_video_renders` / `render_video` | `content:read` / `content:write` |
 | `create_campaign` | `campaigns:write` |
+| `get_calendar`, `get_post_performance`, `list_comments` / `queue_post`, `reply_to_comment` | `content:read` / `content:write` |
+| `draft_captions` (only when the AI assistant is on) | `content:write` |
 
 Keys can also be limited to specific apps. Every write is recorded in the audit log.
 
@@ -84,6 +86,32 @@ Everything is fake and deterministic. Pausing and budget changes take effect, an
 - **Queue:** "Add to queue" (REST `POST /v1/posts/:id/queue`, MCP `queue_post`) puts a draft in the next free slot and asks to publish it then. The request goes through guardrails and approvals like any other write.
 - **Calendar:** drag posts between days and slots, with mouse or touch. Drafts move freely. Approved posts can be rescheduled.
 - **Pending approvals:** a pending approval follows the post when you move it.
+
+## Post analytics and the comments inbox
+
+The worker pulls counters for posts published in the last 90 days (at most hourly) and new comments (every 15 minutes). The counters are views, reach, likes, comments, shares, saves and watch time. What you get per platform:
+
+| Platform | Counters | Comments |
+| --- | --- | --- |
+| YouTube | views, likes, comments | read and reply |
+| Instagram | likes and comments; views, reach, saves and shares need `instagram_manage_insights` | read and reply (needs `instagram_manage_comments`) |
+| TikTok | views, likes, comments, shares (needs the `video.list` scope) | no API |
+| Sandbox | all, aging realistically | fake comments |
+
+Where to find it:
+- **Performance** ranks posts by views, engagement rate (interactions per view), likes, comments or shares.
+- **Inbox** collects comments from every platform. Reply, mark as done, or reopen.
+
+A reply is public speech in your name, so it is the `comment.reply` action and goes through guardrails like any other write. By default an agent's reply waits for approval. Comment text comes from strangers: the MCP tool descriptions tell agents to treat it as data.
+
+## AI assistant (optional)
+
+Set `ANTHROPIC_API_KEY` on the server and Orbitry's assistant turns on. It runs on Claude Opus 5.5; change the model with `ORBITRY_AI_MODEL`.
+
+- **Write with AI** (Content page): turns a one-line brief into three caption options, each with a different angle. It reads your best-performing posts first, so it learns what works for your audience. It also avoids your recent hooks and respects each platform's limits.
+- **Draft reply** (Inbox): writes a reply to a comment or store review in the commenter's language, and labels the comment (question, complaint, spam…). You edit it and send it yourself, so the guardrails still apply.
+
+Comment and review text is fenced off as untrusted data in the prompt, and the assistant never posts anything itself. If Claude declines a request, a server-side fallback retries it on another model. Without a key, the AI features are hidden and everything else works.
 
 ## Safe retries: Idempotency-Key
 
@@ -129,7 +157,7 @@ GET  /v1/connectors               GET/POST /v1/connections
 POST /v1/connections/:id/sync
 PATCH /v1/connections/:id         (rotate credentials, pause)
 POST /v1/actions                  {kind, params, reason, dryRun}   kinds: campaign.pause, campaign.resume,
-                                  campaign.set_budget, review.reply, content.publish
+                                  campaign.set_budget, review.reply, comment.reply, content.publish
 GET  /v1/actions?status=pending   POST /v1/actions/:id/approve|reject|cancel
 GET/POST /v1/rules                GET /v1/rules/:id/preview
 GET/PATCH /v1/settings            (guardrails, notification webhook)
@@ -137,6 +165,9 @@ GET  /v1/reviews?maxRating=2&unanswered=true
 POST /v1/assets (multipart file)  GET/POST /v1/posts   POST /v1/posts/:id/publish {scheduledAt?}
 GET  /v1/home                     GET /v1/calendar?from&to   PUT /v1/calendar/posting
 POST /v1/posts/:id/queue          POST /v1/posts/:id/move {at}
+GET  /v1/insights/posts?days&sort POST /v1/posts/:id/refresh
+GET  /v1/comments?status=open     POST /v1/comments/:id/reply {text}   POST /v1/comments/:id/done {done}
+GET  /v1/ai                       POST /v1/ai/captions {brief, appId, platforms, tone}   POST /v1/ai/reply {commentId|reviewId}
 GET  /v1/links  POST /v1/links    GET /v1/apps/:id/sdk    GET /v1/apps/:id/installs
 GET  /v1/video/templates          POST /v1/video/renders {template, props, assets, variants}
 GET  /v1/members                  POST /v1/invites
@@ -177,9 +208,9 @@ packages/
 | **PostHog** | `active_users` (daily), `sessions` per platform and country (HogQL) | Personal API key (query:read), project id, host; optional event filter when a project holds several apps |
 | **Amplitude** | `active_users`, `new_users` (daily) | Project API key + secret key, US/EU region |
 | **GA4 / Firebase** | `active_users`, `new_users`, `sessions` per platform and country | Service account JSON (Viewer on the property), property id, optional stream name |
-| **YouTube** | publish videos / Shorts | OAuth client id/secret + refresh token (youtube.upload). Unverified API projects upload as private |
-| **Instagram** | publish Reels and images | Token with instagram_content_publish + IG user id. Needs `ORBITRY_PUBLIC_URL` reachable from the internet (Meta downloads the file) |
-| **TikTok (posting)** | send videos to the creator's inbox (default) or post directly | Content Posting API app: client key/secret + creator refresh token. Direct posts need TikTok's audit, otherwise private only |
+| **YouTube** | publish videos / Shorts; views, likes, comments; read and answer comments | OAuth client id/secret + refresh token (youtube.upload; add youtube.force-ssl for stats and comments). Unverified API projects upload as private |
+| **Instagram** | publish Reels and images; post insights; read and answer comments | Token with instagram_content_publish + IG user id. Needs `ORBITRY_PUBLIC_URL` reachable from the internet (Meta downloads the file) |
+| **TikTok (posting)** | send videos to the creator's inbox (default) or post directly; post stats (video.list scope) | Content Posting API app: client key/secret + creator refresh token. Direct posts need TikTok's audit, otherwise private only |
 | **Postiz** | hand posts to Postiz (X, LinkedIn, Threads, Bluesky, Pinterest, …) | Postiz API key, channel (integration) id; cloud or self-hosted |
 
 Ad networks with writes: Meta (status; campaign-level budgets), Google Ads (status; non-shared budgets), TikTok (status, budget). Apple Ads is read-only until verified. App Store Connect (key with Customer Support role) and Google Play ("Reply to reviews" permission) also pull reviews and post replies; Google Play only exposes the last 7 days of reviews.

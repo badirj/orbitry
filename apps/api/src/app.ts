@@ -403,6 +403,45 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.json(await core.calendar.move(c.get('actor'), c.req.param('id'), body.at));
   });
 
+  // Post analytics and the comments inbox
+  api.get('/insights/posts', async (c) => {
+    const q = c.req.query();
+    return c.json(
+      await core.engagement.topPosts(c.get('actor'), {
+        appId: q.appId,
+        days: q.days ? Number(q.days) : undefined,
+        sort: q.sort as never,
+        limit: q.limit ? Number(q.limit) : undefined,
+      }),
+    );
+  });
+  api.post('/posts/:id/refresh', async (c) => c.json(await core.engagement.refreshPost(c.get('actor'), c.req.param('id'))));
+  api.get('/comments', async (c) => {
+    const q = c.req.query();
+    return c.json(
+      await core.engagement.listComments(c.get('actor'), {
+        status: q.status as never,
+        appId: q.appId,
+        postId: q.postId,
+        provider: q.provider,
+        limit: q.limit ? Number(q.limit) : undefined,
+      }),
+    );
+  });
+  api.post('/comments/:id/reply', async (c) => {
+    const body = z.object({ text: z.string() }).parse(await c.req.json());
+    return c.json(await core.actions.propose(c.get('actor'), { kind: 'comment.reply', params: { commentId: c.req.param('id'), text: body.text } }), 201);
+  });
+  api.post('/comments/:id/done', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { done?: boolean };
+    return c.json(await core.engagement.setDone(c.get('actor'), c.req.param('id'), body.done !== false));
+  });
+
+  // AI assistant (on when the server has an Anthropic key)
+  api.get('/ai', (c) => c.json(core.assistant.status()));
+  api.post('/ai/captions', async (c) => c.json(await core.assistant.captions(c.get('actor'), await c.req.json())));
+  api.post('/ai/reply', async (c) => c.json(await core.assistant.draftReply(c.get('actor'), await c.req.json())));
+
   // Video templates
   api.get('/video/templates', (c) => c.json({ data: core.videos.templates() }));
   api.get('/video/renders', async (c) => c.json({ data: await core.videos.list(c.get('actor'), { status: list(c.req.query('status')) }) }));

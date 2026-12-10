@@ -33,6 +33,8 @@ export function checkConnector(value: unknown): string[] {
     ['webhooks', fn(c.handleWebhook)],
     ['write:campaigns', !!c.campaignActions && Object.values(c.campaignActions).some(fn)],
     ['publish:content', !!c.publisher && fn(c.publisher.publish) && Array.isArray(c.publisher.media) && c.publisher.media.length > 0],
+    ['read:insights', fn(c.publisher?.insights)],
+    ['read:comments', !!c.publisher?.comments && fn(c.publisher.comments.list) && fn(c.publisher.comments.reply)],
   ];
   for (const [cap, ok] of needs) if (caps.has(cap as never) && !ok) problems.push(`capability ${cap} is declared but its implementation is missing`);
   // And the other way round: the catalogue and agents rely on capabilities to know what a connector can do.
@@ -41,8 +43,11 @@ export function checkConnector(value: unknown): string[] {
     ['write:campaigns', !!c.campaignActions && Object.values(c.campaignActions).some(fn)],
     ['publish:content', !!c.publisher],
     ['read:reviews', !!c.reviewActions],
+    ['read:insights', fn(c.publisher?.insights)],
+    ['read:comments', !!c.publisher?.comments],
   ];
   for (const [cap, has] of implemented) if (has && !caps.has(cap as never)) problems.push(`implements ${cap} but does not declare it in capabilities`);
+  if (c.publisher?.comments && !(Number(c.publisher.comments.maxReplyLength) > 0)) problems.push('publisher.comments needs a positive maxReplyLength');
   if (c.reviewActions && (!fn(c.reviewActions.reply) || !(Number(c.reviewActions.maxReplyLength) > 0))) problems.push('reviewActions needs reply() and a positive maxReplyLength');
   if (c.campaignActions?.createOptionsSchema && !isSchema(c.campaignActions.createOptionsSchema)) problems.push('campaignActions.createOptionsSchema must be a zod schema');
   if (c.publisher?.optionsSchema && !isSchema(c.publisher.optionsSchema)) problems.push('publisher.optionsSchema must be a zod schema');

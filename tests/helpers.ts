@@ -1,9 +1,9 @@
 import type { ConnectorRegistry } from '@orbitry/registry';
 import { createApp } from '@orbitry/api';
-import { createCore, memoryStorage, silentLogger, type VideoRenderer } from '@orbitry/core';
+import { createCore, memoryStorage, silentLogger, type AiProvider, type VideoRenderer } from '@orbitry/core';
 import { createDb } from '@orbitry/db';
 
-export async function setup(opts: { fetch?: typeof fetch; videoRenderer?: VideoRenderer; registry?: ConnectorRegistry } = {}) {
+export async function setup(opts: { fetch?: typeof fetch; videoRenderer?: VideoRenderer; registry?: ConnectorRegistry; ai?: AiProvider | null } = {}) {
   const handle = createDb({ dataDir: 'memory://' });
   await handle.migrate();
   const core = createCore({
@@ -15,6 +15,7 @@ export async function setup(opts: { fetch?: typeof fetch; videoRenderer?: VideoR
     storage: memoryStorage(),
     videoRenderer: opts.videoRenderer,
     registry: opts.registry,
+    ai: opts.ai,
   });
   const app = createApp(core);
   let cookie = '';

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { cents, defineConnector, eachDay, type CampaignRecord, type MetricPoint } from '@orbitry/connector-sdk';
+import { cents, defineConnector, eachDay, type CampaignRecord, type CommentRecord, type MetricPoint, type PostInsight } from '@orbitry/connector-sdk';
 import { z } from 'zod';
 
 /** Deterministic 0..1 noise from a string: the same day always gets the same numbers. */
@@ -19,6 +19,62 @@ const stateOf = (seed: string, c: (typeof CAMPAIGNS)[number]) => {
   if (!state.has(k)) state.set(k, { status: 'active', budget: c.budget });
   return state.get(k)!;
 };
+
+const FANS = ['maya.codes', 'streakqueen', 'dev_onur', 'lena.habits', 'tomasz_k', 'aylin.runs', 'jules', 'noah_builds'];
+const LINES = [
+  'This is exactly what I needed, downloading now 🔥',
+  'Does it work offline?',
+  'How is this different from the other habit apps?',
+  'Love the new widgets! Any plans for Apple Watch?',
+  'The streak freeze saved me this week 😅',
+  'Is there an Android version?',
+  'Lost my streak after the update, can you help?',
+  'Price is a bit high for students. Any discount?',
+  'Been using it for 3 months, best app I have.',
+  'Can I export my data?',
+];
+
+/** Sandbox posts age with the clock: counters grow over the first days, then flatten. Stable per post and hour. */
+export function sandboxInsight(externalId: string, now = Date.now()): PostInsight {
+  const created = Number(externalId.split('_')[2] ?? 0) || now - 86_400_000;
+  const hours = Math.max(1, (now - created) / 3_600_000);
+  const potential = 800 + noise(externalId) * 24_000;
+  const views = Math.round(potential * (1 - Math.exp(-hours / 30)));
+  const likeRate = 0.04 + noise(externalId + 'l') * 0.06;
+  return {
+    externalId,
+    views,
+    reach: Math.round(views * 0.82),
+    likes: Math.round(views * likeRate),
+    comments: Math.round(views * likeRate * 0.08),
+    shares: Math.round(views * likeRate * 0.15),
+    saves: Math.round(views * likeRate * 0.2),
+    watchTimeSeconds: Math.round(views * (6 + noise(externalId + 'w') * 9)),
+  };
+}
+
+const replies = new Map<string, CommentRecord[]>();
+
+export function sandboxComments(postExternalId: string, now = Date.now()): CommentRecord[] {
+  const created = Number(postExternalId.split('_')[2] ?? 0) || now - 86_400_000;
+  const n = 3 + Math.floor(noise(postExternalId + 'c') * 4);
+  // Steps coprime with the pool sizes: no repeated line or author on one post.
+  const fan = Math.floor(noise(postExternalId + 'a') * FANS.length);
+  const line = Math.floor(noise(postExternalId + 't') * LINES.length);
+  const out: CommentRecord[] = [];
+  for (let i = 0; i < n; i++) {
+    const at = created + (i + 1) * 37 * 60_000;
+    if (at > now) break;
+    out.push({
+      externalId: `${postExternalId}_cm${i}`,
+      author: FANS[(fan + i * 3) % FANS.length] ?? null,
+      text: LINES[(line + i * 3) % LINES.length] ?? '',
+      likeCount: Math.floor(noise(`${postExternalId}k${i}`) * 40),
+      createdAt: new Date(at).toISOString(),
+    });
+  }
+  return [...out, ...(replies.get(postExternalId) ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
 
 export function sandboxDay(seed: string, date: string, scale: number): MetricPoint[] {
   const out: MetricPoint[] = [];
@@ -67,7 +123,7 @@ export const sandbox = defineConnector({
   category: 'other',
   name: 'Sandbox',
   description: 'Realistic fake installs, revenue, ad campaigns and publishing. For trying Orbitry and testing integrations; never touches a real platform.',
-  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content'],
+  capabilities: ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:insights', 'read:comments'],
   scope: 'app',
   credentialsSchema: z.object({}),
   configSchema: z.object({
@@ -110,13 +166,31 @@ export const sandbox = defineConnector({
     async publish(_ctx, input) {
       const simulate = (input.options.simulate as string | undefined) ?? 'published';
       if (simulate === 'failed') throw new Error('Sandbox: simulated platform error (options.simulate = failed)');
-      const id = `sbx_${randomUUID()}`;
+      // The creation time is part of the id, so insights and comments can age realistically.
+      const id = `sbx_${randomUUID().slice(0, 8)}_${Date.now()}`;
       return simulate === 'processing'
         ? { status: 'processing', externalId: id }
         : { status: 'published', externalId: id, url: `https://example.com/orbitry-sandbox/${id}` };
     },
     async checkStatus(_ctx, externalId) {
       return { status: 'published', externalId, url: `https://example.com/orbitry-sandbox/${externalId}` };
+    },
+    async insights(_ctx, ids) {
+      return ids.map((id) => sandboxInsight(id));
+    },
+    comments: {
+      maxReplyLength: 2200,
+      async list(_ctx, { postExternalId, since }) {
+        const all = sandboxComments(postExternalId);
+        return since ? all.filter((c) => c.createdAt > since) : all;
+      },
+      async reply(_ctx, { postExternalId, commentId, text }) {
+        const externalId = `${commentId}_r${Date.now()}`;
+        const list = replies.get(postExternalId) ?? [];
+        list.push({ externalId, parentExternalId: commentId, author: 'you', text, createdAt: new Date().toISOString(), mine: true });
+        replies.set(postExternalId, list);
+        return { externalId };
+      },
     },
   },
 });

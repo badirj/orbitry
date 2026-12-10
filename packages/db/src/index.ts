@@ -11,6 +11,7 @@ import * as schema from './schema';
 
 export * as schema from './schema';
 export { schema as tables };
+export type { PostMetrics } from './schema';
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), '../migrations');
 

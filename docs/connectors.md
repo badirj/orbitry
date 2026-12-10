@@ -28,6 +28,8 @@ The scaffold is a working connector with a contract test. Change the URLs and ma
 | `sync({range})` | Return `{ metrics, campaigns?, reviews? }` for the UTC days in `range`. Use `mode: 'set'` for synced numbers. `lookbackDays` re-pulls recent days that platforms revise. |
 | `campaignActions` | `setStatus`, `setDailyBudget`, `createCampaign`. Every call goes through Orbitry's guardrails and approvals first. |
 | `reviewActions`, `publisher`, `handleWebhook` | Review replies, content publishing, and push events. |
+| `publisher.insights(ids)` | Lifetime counters for published posts (capability `read:insights`): views, reach, likes, comments, shares, saves, watch time. Leave out what the platform lacks. Up to 50 ids per call. |
+| `publisher.comments` | `list`, `reply` and `maxReplyLength` (capability `read:comments`). Return top-level comments; mark the account's own with `mine: true`. Replies go through guardrails as `comment.reply`. |
 
 Metric names come from `METRICS` in the SDK, such as `spend`, `ad_installs`, `revenue` and `active_users`. Orbitry has one vocabulary on purpose, so that rules, dashboards and agents work across platforms. If you need a new metric, propose it upstream.
 

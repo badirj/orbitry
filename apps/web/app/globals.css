@@ -235,3 +235,89 @@ textarea { font-family: inherit; resize: vertical; }
 .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .auth .panel { width: min(420px, 100%); }
 .orb { width: 64px; height: 64px; border-radius: 20px; background: var(--grad); box-shadow: 0 0 60px rgba(124, 108, 255, 0.6); margin-bottom: 18px; }
+
+/* ---------- Phase 6: AI composer, inbox, performance ---------- */
+.ai-box {
+  position: relative;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--panel-solid), var(--panel-solid)) padding-box, linear-gradient(135deg, rgba(124, 108, 255, 0.55), rgba(34, 211, 238, 0.35), rgba(244, 114, 182, 0.4)) border-box;
+  border: 1px solid transparent;
+}
+.ai-spark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--grad);
+  color: #fff;
+  font-size: 12px;
+  box-shadow: 0 0 18px -2px rgba(124, 108, 255, 0.8);
+  animation: spark 3.2s ease-in-out infinite;
+}
+@keyframes spark {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(12deg) scale(1.08); }
+}
+.chip {
+  position: relative;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.chip.on { color: #fff; border-color: transparent; }
+.chip-pill { position: absolute; inset: 0; border-radius: 999px; background: var(--grad); opacity: 0.9; }
+.ai-variants { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.ai-variant {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.ai-variant.used { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 12px 30px -12px rgba(124, 108, 255, 0.6); }
+.ai-text { white-space: pre-wrap; font-size: 13px; line-height: 1.5; }
+.caret { display: inline-block; width: 7px; height: 14px; margin-left: 1px; vertical-align: -2px; background: var(--accent-2); animation: blink 0.8s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.shimmer {
+  background: linear-gradient(100deg, var(--panel) 30%, rgba(124, 108, 255, 0.14) 50%, var(--panel) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--panel); border: 1px solid var(--border); }
+.tab { position: relative; padding: 5px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-size: 13px; }
+.tab.on { color: var(--text); }
+.tab-pill { position: absolute; inset: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.08); box-shadow: 0 0 0 1px var(--border-strong) inset; }
+.tab > span { position: relative; }
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff;
+}
+.comment { display: flex; gap: 12px; align-items: flex-start; }
+.comment .bubble { flex: 1; min-width: 0; }
+.comment .quote { font-size: 12px; color: var(--faint); border-left: 2px solid var(--border-strong); padding-left: 8px; margin: 6px 0 0; }
+.reply-box textarea { width: 100%; min-height: 64px; box-sizing: border-box; resize: vertical; }
+
+.bar-track { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 99px; background: var(--grad); transform-origin: left; }
+.rank { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 20px; width: 34px; color: var(--faint); }
+.rank.top { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat { display: inline-flex; gap: 4px; align-items: baseline; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+.stat strong { color: var(--text); font-size: 13px; }

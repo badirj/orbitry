@@ -6,7 +6,7 @@ const API = 'https://open.tiktokapis.com/v2';
 const credentialsSchema = z.object({
   clientKey: z.string().min(5).describe('Client key of your TikTok developer app (Content Posting API product)'),
   clientSecret: z.string().min(5),
-  refreshToken: z.string().min(10).describe('Refresh token of the creator (scope video.upload, plus video.publish for direct posts)'),
+  refreshToken: z.string().min(10).describe('Refresh token of the creator (scope video.upload, plus video.publish for direct posts and video.list for post stats)'),
 });
 
 const configSchema = z.object({
@@ -89,7 +89,7 @@ export const tiktokContent = defineConnector({
   name: 'TikTok (posting)',
   description: 'Send videos to a creator\'s TikTok inbox as drafts, or post directly with an audited app.',
   docsUrl: 'https://developers.tiktok.com/doc/content-posting-api-get-started',
-  capabilities: ['publish:content'],
+  capabilities: ['publish:content', 'read:insights'],
   scope: 'workspace',
   credentialsSchema,
   configSchema,
@@ -155,6 +155,25 @@ export const tiktokContent = defineConnector({
         return { status: 'published', externalId: postId ? String(postId) : publishId, url: null };
       }
       return { status: 'processing', externalId: publishId };
+    },
+
+    /** Display API video.query: 20 ids per call; needs the video.list scope. Inbox drafts have no public id yet. */
+    async insights(ctx, ids) {
+      const token = await accessToken(ctx);
+      const out = [];
+      const numeric = ids.filter((id) => /^\d+$/.test(id));
+      for (let i = 0; i < numeric.length; i += 20) {
+        const res = await call<{ videos?: { id: string; view_count?: number; like_count?: number; comment_count?: number; share_count?: number }[] }>(
+          ctx,
+          token,
+          '/video/query/?fields=id,view_count,like_count,comment_count,share_count',
+          { filters: { video_ids: numeric.slice(i, i + 20) } },
+        );
+        for (const v of res.videos ?? []) {
+          out.push({ externalId: String(v.id), views: v.view_count ?? null, likes: v.like_count ?? null, comments: v.comment_count ?? null, shares: v.share_count ?? null });
+        }
+      }
+      return out;
     },
   },
 });

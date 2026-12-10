@@ -10,6 +10,7 @@ import { newId } from '../ids';
 import { auditService } from './audit';
 import { campaignCreateHandlers } from './campaignCreate';
 import { contentHandlers } from './content';
+import { engagementHandlers } from './engagement';
 import { notifyService } from './notify';
 import { settingsService } from './settings';
 
@@ -207,7 +208,7 @@ function reviewHandlers(ctx: CoreContext): ActionHandler[] {
 const running = new WeakMap<CoreContext, Set<Promise<unknown>>>();
 
 export function actionsService(ctx: CoreContext, extraHandlers: ActionHandler[] = []) {
-  extraHandlers = [...contentHandlers(ctx), ...campaignCreateHandlers(ctx), ...extraHandlers];
+  extraHandlers = [...contentHandlers(ctx), ...campaignCreateHandlers(ctx), ...engagementHandlers(ctx), ...extraHandlers];
   const { db } = ctx;
   const audit = auditService(ctx);
   const notify = notifyService(ctx);

@@ -3,6 +3,7 @@ import type { Database } from '@orbitry/db';
 import type { ConnectorRegistry } from '@orbitry/registry';
 import type { SecretBox } from './crypto';
 import type { Storage } from './storage';
+import type { AiProvider } from './ai';
 import type { VideoRenderer } from './video';
 
 export interface CoreContext {
@@ -20,6 +21,8 @@ export interface CoreContext {
   maxUploadBytes: number;
   /** Optional video engine (e.g. @orbitry/video). */
   videoRenderer: VideoRenderer | null;
+  /** The assistant's model (null: AI features off). */
+  ai: AiProvider | null;
 }
 
 export const consoleLogger: Logger = {

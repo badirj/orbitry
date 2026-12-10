@@ -11,6 +11,9 @@ import { guardedFetch } from './net';
 import { calendarService } from './services/calendar';
 import { homeService } from './services/home';
 import { idempotencyService } from './services/idempotency';
+import { engagementService } from './services/engagement';
+import { assistantService } from './services/assistant';
+import type { AiProvider } from './ai';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
 import { appsService } from './services/apps';
@@ -34,6 +37,8 @@ export { SecretBox, hashPassword, verifyPassword, sha256 } from './crypto';
 export { newId } from './ids';
 export { diskStorage, memoryStorage, type Storage } from './storage';
 export type { VideoRenderer, VideoTemplateInfo } from './video';
+export { aiFromEnv, anthropicProvider, DEFAULT_AI_MODEL, type AiProvider, type AiRequest } from './ai';
+export { sumMetrics } from './services/engagement';
 export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
@@ -53,6 +58,8 @@ export interface CoreOptions {
   videoRenderer?: VideoRenderer | null;
   /** Let connectors reach private/LAN hosts (self-hosted analytics on the same network). Default false. */
   allowPrivateHosts?: boolean;
+  /** Model for the assistant (captions, reply drafts). Null or missing: AI features off. */
+  ai?: AiProvider | null;
 }
 
 export function createCore(opts: CoreOptions) {
@@ -68,6 +75,7 @@ export function createCore(opts: CoreOptions) {
     storage: opts.storage ?? diskStorage('.data/assets'),
     maxUploadBytes: opts.maxUploadBytes ?? 256 * 1024 * 1024,
     videoRenderer: opts.videoRenderer ?? null,
+    ai: opts.ai ?? null,
   };
   return {
     ctx,
@@ -92,6 +100,8 @@ export function createCore(opts: CoreOptions) {
     calendar: calendarService(ctx),
     home: homeService(ctx),
     idempotency: idempotencyService(ctx),
+    engagement: engagementService(ctx),
+    assistant: assistantService(ctx),
   };
 }
 

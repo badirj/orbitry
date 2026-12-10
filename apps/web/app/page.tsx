@@ -17,6 +17,8 @@ interface Home {
   pendingApprovals: number;
   unansweredReviews: number;
   posting: { streakWeeks: number; publishedThisWeek: number };
+  topPosts: { id: string; title: string | null; caption: string; stats: { views: number; likes: number; engagementRate: number | null } }[];
+  openComments: number;
 }
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
@@ -191,6 +193,10 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
                 <span className="grow muted">Unanswered reviews (7d)</span>
                 <span className="badge">{home.unansweredReviews}</span>
               </Link>
+              <Link href="/inbox" className="row" style={{ textDecoration: 'none' }}>
+                <span className="grow muted">Open comments</span>
+                <span className={`badge ${home.openComments ? 'pending' : ''}`}>{home.openComments}</span>
+              </Link>
             </div>
           </Item>
           <Item className="card">
@@ -213,6 +219,27 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
               <span className="muted" style={{ fontSize: 12 }}>{home.posting.publishedThisWeek} published this week</span>
             </div>
           </Item>
+          {home.topPosts.length > 0 && (
+            <Item className="card">
+              <div className="row">
+                <strong className="grow">Top posts (30d)</strong>
+                <Link href="/performance" className="muted" style={{ fontSize: 12 }}>
+                  Performance →
+                </Link>
+              </div>
+              <div className="list" style={{ marginTop: 10 }}>
+                {home.topPosts.map((p, i) => (
+                  <div key={p.id} className="row" style={{ gap: 10 }}>
+                    <span className={`rank ${i === 0 ? 'top' : ''}`} style={{ fontSize: 15, width: 18 }}>{i + 1}</span>
+                    <span className="grow" style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(p.title || p.caption).slice(0, 60)}</span>
+                    <span className="stat">
+                      <strong>{Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(p.stats.views)}</strong> views
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Item>
+          )}
         </Stagger>
       </div>
     </>

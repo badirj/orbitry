@@ -12,11 +12,13 @@ export type Capability =
   | 'write:campaigns'
   | 'publish:content'
   | 'read:reviews'
+  | 'read:insights'
+  | 'read:comments'
   | 'webhooks';
 
 export type ConnectorCategory = 'ads' | 'stores' | 'analytics' | 'attribution' | 'revenue' | 'publishing' | 'other';
 
-export const CAPABILITIES: Capability[] = ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:reviews', 'webhooks'];
+export const CAPABILITIES: Capability[] = ['read:metrics', 'read:campaigns', 'write:campaigns', 'publish:content', 'read:reviews', 'read:insights', 'read:comments', 'webhooks'];
 export const CATEGORIES: ConnectorCategory[] = ['ads', 'stores', 'analytics', 'attribution', 'revenue', 'publishing', 'other'];
 
 export interface Logger {
@@ -145,11 +147,47 @@ export interface PublishResult {
 
 export type PublishStatus = PublishResult | { status: 'failed'; externalId: string; error: string };
 
+/** Lifetime counters of one published post. Leave out what the platform does not report. */
+export interface PostInsight {
+  externalId: string;
+  views?: number | null;
+  reach?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  saves?: number | null;
+  watchTimeSeconds?: number | null;
+}
+
+/** A comment on one of the account's posts. */
+export interface CommentRecord {
+  externalId: string;
+  /** Comment this one answers (threads). */
+  parentExternalId?: string | null;
+  author?: string | null;
+  text: string;
+  likeCount?: number | null;
+  createdAt: string;
+  /** Written by the connected account itself (its own replies). */
+  mine?: boolean;
+}
+
+export interface CommentActions<C, K> {
+  /** Comments on a post, newest first. `since`: only comments after this ISO time, when the platform can filter. */
+  list(ctx: ActionContext<C, K>, input: { postExternalId: string; since?: string | null }): Promise<CommentRecord[]>;
+  reply(ctx: ActionContext<C, K>, input: { postExternalId: string; commentId: string; text: string }): Promise<{ externalId: string }>;
+  maxReplyLength: number;
+}
+
 export interface Publisher<C, K> {
   media: ('video' | 'image' | 'text')[];
   optionsSchema?: z.ZodType;
   publish(ctx: ActionContext<C, K>, input: PublishInput): Promise<PublishResult>;
   checkStatus?(ctx: ActionContext<C, K>, externalId: string): Promise<PublishStatus>;
+  /** Counters for published posts (up to 50 ids per call). Capability read:insights. */
+  insights?(ctx: ActionContext<C, K>, externalIds: string[]): Promise<PostInsight[]>;
+  /** Read and answer comments. Capability read:comments. */
+  comments?: CommentActions<C, K>;
 }
 
 /**

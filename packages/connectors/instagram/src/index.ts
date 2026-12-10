@@ -5,7 +5,7 @@ const credentialsSchema = z.object({
   accessToken: z
     .string()
     .min(20)
-    .describe('Long-lived user or system-user token with instagram_basic and instagram_content_publish (Facebook Login for Business)'),
+    .describe('Long-lived user or system-user token with instagram_basic and instagram_content_publish; add instagram_manage_insights and instagram_manage_comments for stats and the inbox (Facebook Login for Business)'),
 });
 
 const configSchema = z.object({
@@ -43,7 +43,7 @@ export const instagram = defineConnector({
   name: 'Instagram',
   description: 'Publish Reels and image posts to an Instagram professional account. Media is pulled by Meta from your Orbitry public URL.',
   docsUrl: 'https://developers.facebook.com/docs/instagram-platform/content-publishing',
-  capabilities: ['publish:content'],
+  capabilities: ['publish:content', 'read:insights', 'read:comments'],
   scope: 'workspace',
   credentialsSchema,
   configSchema,
@@ -89,6 +89,44 @@ export const instagram = defineConnector({
       if (s.status_code === 'FINISHED') return publishContainer(ctx, id);
       if (s.status_code === 'IN_PROGRESS') return { status: 'processing', externalId };
       return { status: 'failed', externalId, error: `Instagram: ${s.status ?? s.status_code}` };
+    },
+
+    /** Basic counters always; views/reach/saves/shares when the token has instagram_manage_insights. */
+    async insights(ctx, ids) {
+      const out = [];
+      for (const id of ids.filter((x) => /^\d+$/.test(x))) {
+        const base = await graph<{ like_count?: number; comments_count?: number }>(ctx, 'GET', id, { fields: 'like_count,comments_count' });
+        const extra: Record<string, number> = {};
+        const ins = await graph<{ data?: { name: string; values?: { value: number }[]; total_value?: { value: number } }[] }>(ctx, 'GET', `${id}/insights`, {
+          metric: 'views,reach,saved,shares',
+        }).catch(() => ({ data: [] }));
+        for (const m of ins.data ?? []) extra[m.name] = m.total_value?.value ?? m.values?.[0]?.value ?? 0;
+        out.push({
+          externalId: id,
+          likes: base.like_count ?? null,
+          comments: base.comments_count ?? null,
+          views: extra.views ?? null,
+          reach: extra.reach ?? null,
+          saves: extra.saved ?? null,
+          shares: extra.shares ?? null,
+        });
+      }
+      return out;
+    },
+
+    comments: {
+      maxReplyLength: 2200,
+      async list(ctx, { postExternalId }) {
+        const res = await graph<{ data?: { id: string; text?: string; username?: string; timestamp: string; like_count?: number }[] }>(ctx, 'GET', `${postExternalId}/comments`, {
+          fields: 'id,text,username,timestamp,like_count',
+          limit: '50',
+        });
+        return (res.data ?? []).map((c) => ({ externalId: c.id, author: c.username ?? null, text: c.text ?? '', likeCount: c.like_count ?? null, createdAt: c.timestamp }));
+      },
+      async reply(ctx, { commentId, text }) {
+        const res = await graph<{ id: string }>(ctx, 'POST', `${commentId}/replies`, { message: text });
+        return { externalId: res.id };
+      },
     },
   },
 });

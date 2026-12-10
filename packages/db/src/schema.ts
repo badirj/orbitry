@@ -470,8 +470,57 @@ export const postTargets = pgTable(
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** Latest lifetime counters from the platform (views, likes, comments, shares, saves, reach, watchTimeSeconds). */
+    metrics: jsonb('metrics').$type<PostMetrics>(),
+    metricsAt: timestamp('metrics_at', { withTimezone: true }),
+    commentsAt: timestamp('comments_at', { withTimezone: true }),
   },
   (t) => [uniqueIndex('post_targets_post_connection_idx').on(t.postId, t.connectionId)],
+);
+
+export interface PostMetrics {
+  views?: number | null;
+  reach?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  saves?: number | null;
+  watchTimeSeconds?: number | null;
+}
+
+/** Comments on published posts: the engagement inbox. */
+export const comments = pgTable(
+  'comments',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    postId: text('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => postTargets.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => connections.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    externalId: text('external_id').notNull(),
+    author: text('author'),
+    body: text('body').notNull(),
+    likeCount: integer('like_count'),
+    commentedAt: timestamp('commented_at', { withTimezone: true }).notNull(),
+    replyBody: text('reply_body'),
+    repliedAt: timestamp('replied_at', { withTimezone: true }),
+    /** Marked done without a reply. */
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('comments_connection_external_idx').on(t.connectionId, t.externalId),
+    index('comments_workspace_time_idx').on(t.workspaceId, t.commentedAt),
+  ],
 );
 
 /** Template video renders. Output lands in assets. */
