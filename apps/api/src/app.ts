@@ -487,6 +487,18 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     const body = (await c.req.json().catch(() => ({}))) as { saved?: boolean };
     return c.json(await core.competitors.save(c.get('actor'), c.req.param('id'), body.saved !== false));
   });
+  // App Store optimization: keyword ranks and listing changes
+  api.get('/aso/keywords', async (c) =>
+    c.json(await core.aso.keywords(c.get('actor'), { appId: c.req.query('appId') ?? '', country: c.req.query('country'), days: c.req.query('days') ? Number(c.req.query('days')) : undefined })),
+  );
+  api.post('/aso/keywords', async (c) => c.json(await core.aso.addKeywords(c.get('actor'), await c.req.json()), 201));
+  api.delete('/aso/keywords/:id', async (c) => c.json(await core.aso.removeKeyword(c.get('actor'), c.req.param('id'))));
+  api.post('/aso/refresh', async (c) => c.json(await core.aso.refresh(c.get('actor'), (await c.req.json().catch(() => ({}))) as { appId?: string })));
+  api.get('/aso/listings', async (c) => c.json(await core.aso.listings(c.get('actor'), { appId: c.req.query('appId') })));
+  api.get('/aso/events', async (c) =>
+    c.json(await core.aso.events(c.get('actor'), { limit: c.req.query('limit') ? Number(c.req.query('limit')) : undefined, iosAppStoreId: c.req.query('iosAppStoreId') })),
+  );
+  api.post('/ai/keywords', async (c) => c.json(await core.assistant.keywordIdeas(c.get('actor'), await c.req.json())));
   api.post('/ai/competitor-brief', async (c) => c.json(await core.assistant.competitorBrief(c.get('actor'), await c.req.json())));
 
   // AI assistant (on when the server has an Anthropic key)

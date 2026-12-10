@@ -662,3 +662,87 @@ export const competitorAds = pgTable(
     index('competitor_ads_workspace_idx').on(t.workspaceId, t.startedAt),
   ],
 );
+
+/** App Store keywords tracked for one of your apps, per storefront country. */
+export const asoKeywords = pgTable(
+  'aso_keywords',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id')
+      .notNull()
+      .references(() => apps.id, { onDelete: 'cascade' }),
+    term: text('term').notNull(),
+    country: text('country').notNull(),
+    /** 0-100, from how established the top 10 results are (their rating counts). */
+    difficulty: integer('difficulty'),
+    /** Names of the top 3 results at the last check. */
+    leaders: jsonb('leaders').$type<{ iosAppStoreId: string; name: string; iconUrl: string | null }[]>().notNull().default([]),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('aso_keywords_unique_idx').on(t.appId, t.term, t.country), index('aso_keywords_workspace_idx').on(t.workspaceId)],
+);
+
+/** Daily search position of an app (yours or a competitor's) for a keyword. Null rank: not in the top results. */
+export const asoRanks = pgTable(
+  'aso_ranks',
+  {
+    keywordId: text('keyword_id')
+      .notNull()
+      .references(() => asoKeywords.id, { onDelete: 'cascade' }),
+    date: date('date').notNull(),
+    iosAppStoreId: text('ios_app_store_id').notNull(),
+    rank: integer('rank'),
+    /** How many results the store returned (we read the top 200). */
+    results: integer('results').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.keywordId, t.date, t.iosAppStoreId] })],
+);
+
+/** Daily App Store listing snapshot of your apps and tracked competitors. */
+export const storeSnapshots = pgTable(
+  'store_snapshots',
+  {
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    iosAppStoreId: text('ios_app_store_id').notNull(),
+    country: text('country').notNull(),
+    date: date('date').notNull(),
+    name: text('name').notNull(),
+    version: text('version'),
+    rating: doublePrecision('rating'),
+    ratingCount: integer('rating_count'),
+    price: doublePrecision('price'),
+    currency: text('currency'),
+    releaseNotes: text('release_notes'),
+    versionReleasedAt: timestamp('version_released_at', { withTimezone: true }),
+    iconUrl: text('icon_url'),
+    screenshotUrls: jsonb('screenshot_urls').$type<string[]>().notNull().default([]),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.iosAppStoreId, t.country, t.date] })],
+);
+
+/** What changed on a store listing: new version, rating move, price, name or screenshots. */
+export const storeEvents = pgTable(
+  'store_events',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    iosAppStoreId: text('ios_app_store_id').notNull(),
+    country: text('country').notNull(),
+    appName: text('app_name').notNull(),
+    kind: text('kind', { enum: ['version', 'rating', 'price', 'name', 'screenshots'] }).notNull(),
+    fromValue: text('from_value'),
+    toValue: text('to_value'),
+    detail: text('detail'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('store_events_workspace_idx').on(t.workspaceId, t.at)],
+);
