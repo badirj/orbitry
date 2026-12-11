@@ -748,3 +748,51 @@ form.card .row > label:not(.scope-chip) { flex: 1 1 120px; }
 .home-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .home-goal { display: block; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-decoration: none; color: inherit; }
 .home-goal:hover { border-color: var(--border-strong); background: var(--panel-hover); }
+
+/* ---------- Phase 12: brand ---------- */
+.orbitry-logo { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); }
+.orbitry-word { font-weight: 680; letter-spacing: -0.035em; line-height: 1; background: linear-gradient(180deg, #ffffff 30%, #c9c3ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.orbitry-mark { flex-shrink: 0; filter: drop-shadow(0 4px 12px rgba(124,108,255,0.45)); overflow: visible; }
+.orbitry-mark .sat { animation: sat-glow 3.2s ease-in-out infinite; transform-origin: 26.7px 19.5px; }
+@keyframes sat-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.side-brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 14px 10px; }
+.side-brand a { text-decoration: none; }
+.gh-link { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background 0.15s; }
+.gh-link .brand-glyph { background: var(--muted); transition: background 0.15s; }
+.gh-link:hover { background: var(--panel-hover); }
+.gh-link:hover .brand-glyph { background: var(--text); }
+
+/* ---------- Phase 12: per-app backgrounds ---------- */
+.app-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bd-layer { position: absolute; inset: 0; }
+.bd-glow { position: absolute; inset: 0; }
+.bd-pattern { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 80% 70% at 66% -4%, #000 0%, rgba(0,0,0,0.55) 42%, transparent 78%); mask-image: radial-gradient(ellipse 80% 70% at 66% -4%, #000 0%, rgba(0,0,0,0.55) 42%, transparent 78%); }
+.bd-horizon { position: absolute; top: 0; left: 18%; right: 6%; height: 1px; opacity: 0.7; }
+body::before { transition: opacity 0.7s; }
+html[data-app-theme] body::before { opacity: 0; }
+.app-cover { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.app-cover .bd-pattern { -webkit-mask-image: linear-gradient(200deg, #000 0%, rgba(0,0,0,0.4) 45%, transparent 75%); mask-image: linear-gradient(200deg, #000 0%, rgba(0,0,0,0.4) 45%, transparent 75%); }
+.app-card { position: relative; overflow: hidden; isolation: isolate; }
+.app-card > :not(.app-cover) { position: relative; }
+.app-card .app-icon { box-shadow: 0 10px 24px -10px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.08); }
+.app-hero { position: relative; overflow: hidden; isolation: isolate; display: flex; gap: 16px; align-items: flex-start; padding: 22px 22px 20px; margin-bottom: 6px; }
+.app-hero .app-icon { box-shadow: 0 14px 34px -12px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.1); }
+/* The switcher and crumb pick up the current app's color. */
+html[data-app-theme] .crumb-icon { color: var(--app-a); background: color-mix(in srgb, var(--app-a) 14%, transparent); }
+html[data-app-theme] .switcher-btn { box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-a) 30%, transparent) inset, 0 8px 26px -14px var(--app-glow); }
+
+/* ---------- Phase 12: inline icons ---------- */
+.ico { display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
+.ico.star, .star { color: var(--warn); fill: currentColor; }
+.delta .ico { margin-right: 2px; }
+.ai-spark svg { display: block; }
+.ai-spark-inline { color: var(--accent-2); }
+.toast-ico { display: grid; place-items: center; }
+.toast-ico.ok { color: var(--good); }
+.toast-ico.err { color: var(--bad); }
+.toast-ico.info { color: #b4abff; }
+.streak-flame { display: inline-grid; place-items: center; color: #fb923c; filter: drop-shadow(0 0 6px rgba(251,146,60,0.6)); margin-right: 6px; }
+.winner-badge { display: inline-flex; align-items: center; gap: 4px; }
+.caret-r { vertical-align: -2px; }
+.link-arrow svg, a.muted svg { vertical-align: -2px; }
+.app-hero > .grow { flex: 1; min-width: 0; }

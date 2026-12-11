@@ -1,5 +1,6 @@
 'use client';
 
+import { OrbitryLogo } from '@/components/Brand';
 import { use, useState } from 'react';
 import { api } from '@/lib/api';
 
@@ -27,7 +28,8 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
   return (
     <main style={{ maxWidth: 420 }}>
-      <h1>◎ Join on Orbitry</h1>
+      <div style={{ margin: '48px 0 20px' }}><OrbitryLogo size={30} /></div>
+      <h1>Join your team on Orbitry</h1>
       <p className="muted">Choose a password. If you already have an account on this instance, enter its password.</p>
       <form className="stack card" style={{ marginTop: 16 }} onSubmit={submit}>
         <label>

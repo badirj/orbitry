@@ -1,5 +1,6 @@
 'use client';
 
+import { Play } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { api, fmt } from '@/lib/api';
@@ -65,7 +66,7 @@ export function CampaignAds({ campaignId, days, canWrite }: { campaignId: string
           const verdict = avg && a.cpi ? (a.cpi > avg * 1.4 ? 'bad' : a.cpi < avg * 0.8 ? 'good' : '') : '';
           return (
             <motion.div key={a.externalId} layout className="ad-row" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0, transition: { ...spring, delay: i * 0.04 } }}>
-              {a.thumbnailUrl ? <img src={a.thumbnailUrl} alt="" className="ad-thumb" /> : <span className="ad-thumb placeholder">▶</span>}
+              {a.thumbnailUrl ? <img src={a.thumbnailUrl} alt="" className="ad-thumb" /> : <span className="ad-thumb placeholder"><Play size={14} /></span>}
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="row" style={{ gap: 8 }}>
                   <b className="cpt-name">{a.name}</b>

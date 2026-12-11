@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowDown, ArrowUp, Minus, RefreshCw, Sparkles, Star, TriangleAlert } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -185,7 +186,7 @@ function Aso({ me }: { me: Me }) {
             </select>
             {me.canWrite && app?.iosAppStoreId && (
               <button onClick={refresh} disabled={!!busy}>
-                {busy === 'refresh' ? <span className="spin">↻</span> : '↻'} Refresh
+                <RefreshCw size={14} className={busy === 'refresh' ? 'spin-icon' : ''} /> Refresh
               </button>
             )}
           </div>
@@ -234,7 +235,7 @@ function Aso({ me }: { me: Me }) {
               </button>
               {ai?.enabled && (
                 <button type="button" className="ghost" onClick={suggest} disabled={!!busy}>
-                  <span className="ai-spark-inline">✦</span> {busy === 'ideas' ? 'Thinking…' : 'Suggest keywords'}
+                  <Sparkles size={14} className="ai-spark-inline" /> {busy === 'ideas' ? 'Thinking…' : 'Suggest keywords'}
                 </button>
               )}
             </form>
@@ -307,11 +308,11 @@ function Aso({ me }: { me: Me }) {
                   >
                     <span className="kw-term" title={k.lastError ?? undefined}>
                       {k.term}
-                      {k.lastError && <span style={{ color: 'var(--bad)' }}> ⚠</span>}
+                      {k.lastError && <TriangleAlert size={12} className="ico" style={{ color: 'var(--bad)', marginLeft: 5 }} />}
                     </span>
                     <span className={`n rank ${rankTone(k.rank)}`}>{k.rank == null ? '–' : `#${k.rank}`}</span>
                     <span className={`n delta ${k.change == null ? '' : k.change > 0 ? 'up' : k.change < 0 ? 'down' : ''}`}>
-                      {k.change == null || k.change === 0 ? '·' : `${k.change > 0 ? '▲' : '▼'}${Math.abs(k.change)}`}
+                      {k.change == null || k.change === 0 ? <Minus size={12} className="ico" /> : <>{k.change > 0 ? <ArrowUp size={12} className="ico" /> : <ArrowDown size={12} className="ico" />}{Math.abs(k.change)}</>}
                     </span>
                     <span className="hide-sm kw-spark">
                       <Sparkline data={line} id={`kw-${k.id}`} color={k.rank != null && k.rank <= 10 ? 'var(--good)' : 'var(--accent)'} />
@@ -369,7 +370,7 @@ function Aso({ me }: { me: Me }) {
                 </div>
                 <div className="listing-stats">
                   <span>
-                    <b>★ {l.rating?.toFixed(2) ?? '–'}</b>
+                    <b><Star size={13} className="ico star" /> {l.rating?.toFixed(2) ?? '–'}</b>
                     <small>rating</small>
                   </span>
                   <span>
@@ -404,7 +405,7 @@ function Aso({ me }: { me: Me }) {
                 <div>
                   <b>{e.appName}</b>{' '}
                   {e.kind === 'version' && <>shipped <b>v{e.toValue}</b> <span className="muted">(was {e.fromValue})</span></>}
-                  {e.kind === 'rating' && <>rating {Number(e.toValue) > Number(e.fromValue) ? <span className="good">rose</span> : <span className="bad">fell</span>} to <b>★ {e.toValue}</b> <span className="muted">from {e.fromValue}</span></>}
+                  {e.kind === 'rating' && <>rating {Number(e.toValue) > Number(e.fromValue) ? <span className="good">rose</span> : <span className="bad">fell</span>} to <b><Star size={12} className="ico star" /> {e.toValue}</b> <span className="muted">from {e.fromValue}</span></>}
                   {e.kind === 'price' && <>changed price to <b>{e.toValue}</b> <span className="muted">from {e.fromValue}</span></>}
                   {e.kind === 'name' && <>renamed to <b>{e.toValue}</b> <span className="muted">from {e.fromValue}</span></>}
                   {e.kind === 'screenshots' && <>changed its screenshots</>}

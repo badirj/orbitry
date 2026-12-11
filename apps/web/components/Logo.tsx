@@ -1,10 +1,12 @@
 'use client';
 
+import { FlaskConical, type LucideIcon } from 'lucide-react';
+
 /**
  * Brand marks for connectors and agent clients. Logos are Simple Icons (CC0) in /public/logos,
  * drawn white on the brand color. Brands Simple Icons does not carry get a monogram tile.
  */
-const BRANDS: Record<string, { logo?: string; color: string; mono?: string }> = {
+const BRANDS: Record<string, { logo?: string; color: string; mono?: string; icon?: LucideIcon }> = {
   'google-ads': { logo: 'googleads', color: '#4285F4' },
   'meta-ads': { logo: 'meta', color: '#0467DF' },
   'meta-ad-library': { logo: 'meta', color: '#0467DF' },
@@ -23,7 +25,7 @@ const BRANDS: Record<string, { logo?: string; color: string; mono?: string }> = 
   adjust: { color: '#00BED5', mono: 'Ad' },
   amplitude: { color: '#1E61F0', mono: 'A' },
   postiz: { color: '#612BD3', mono: 'P' },
-  sandbox: { color: '#7c6cff', mono: '✦' },
+  sandbox: { color: '#6d5cf0', icon: FlaskConical },
   claude: { logo: 'claude', color: '#D97757' },
   cursor: { logo: 'cursor', color: '#111111' },
 };
@@ -37,6 +39,8 @@ export function BrandLogo({ id, size = 36 }: { id: string; size?: number }) {
           className="brand-glyph"
           style={{ WebkitMaskImage: `url(/logos/${b.logo}.svg)`, maskImage: `url(/logos/${b.logo}.svg)`, width: size * 0.52, height: size * 0.52 }}
         />
+      ) : b.icon ? (
+        <b.icon size={size * 0.5} color="white" strokeWidth={2} />
       ) : (
         <span style={{ fontSize: size * 0.38, fontWeight: 700, color: 'white', letterSpacing: '-0.02em' }}>{b.mono}</span>
       )}

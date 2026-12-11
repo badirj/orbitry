@@ -1,5 +1,6 @@
 'use client';
 
+import { OrbitryLogo } from '@/components/Brand';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
@@ -52,8 +53,8 @@ export default function LoginPage() {
     <div className="auth2">
       <div className="auth2-form">
         <motion.div className="inner" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
-          <div className="brand" style={{ padding: 0, marginBottom: 40 }}>
-            <span className="brand-mark" /> Orbitry
+          <div style={{ marginBottom: 40 }}>
+            <OrbitryLogo size={30} />
           </div>
           <h1 style={{ fontSize: 28, margin: 0 }}>{mode === 'login' ? 'Welcome back' : 'Create your workspace'}</h1>
           <p className="muted" style={{ margin: '6px 0 26px' }}>

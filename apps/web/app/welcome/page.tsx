@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowRight, Bot, Check, Loader2, Search, Sparkles } from 'lucide-react';
+import { OrbitryLogo } from '@/components/Brand';
+import { ArrowRight, Bot, Check, Loader2, Search, Sparkles, Star } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -37,8 +38,8 @@ export default function Welcome() {
   return (
     <div className="onboard">
       <div className="onboard-top">
-        <Link href="/" className="brand">
-          <span className="brand-mark" /> Orbitry
+        <Link href="/" aria-label="Orbitry home">
+          <OrbitryLogo size={28} />
         </Link>
         <div className="steps">
           {STEPS.map((s, i) => (
@@ -170,7 +171,7 @@ function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created)
                 </div>
                 {a.rating != null && (
                   <div style={{ fontSize: 12, color: 'var(--warn)' }}>
-                    ★ {a.rating} <span className="muted">({compact(a.ratingCount ?? 0)})</span>
+                    <Star size={11} className="ico" fill="currentColor" /> {a.rating} <span className="muted">({compact(a.ratingCount ?? 0)})</span>
                   </div>
                 )}
               </div>

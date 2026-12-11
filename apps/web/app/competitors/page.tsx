@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRight, ArrowUpRight, Check, RefreshCw, Sparkles, Star, TriangleAlert, Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -185,7 +186,7 @@ function Competitors({ me }: { me: Me }) {
               {finder ? 'Close' : '+ Add competitors'}
             </button>
             <button onClick={scanAll} disabled={scanning || !list?.data.length || !list.libraries}>
-              {scanning ? <span className="spin">↻</span> : '↻'} Scan now
+              <RefreshCw size={14} className={scanning ? 'spin-icon' : ''} /> Scan now
             </button>
           </div>
         )}
@@ -248,7 +249,7 @@ function Competitors({ me }: { me: Me }) {
                     <Sparkline data={activity[c.id] ?? [0, 0]} id={`a-${c.id}`} color="var(--accent-2)" />
                   </div>
                   <div className="cpt-scan" title={c.lastError ?? undefined}>
-                    {c.lastError ? <span style={{ color: 'var(--bad)' }}>⚠ scan failed</span> : `scanned ${ago(c.lastScannedAt)}`}
+                    {c.lastError ? <span style={{ color: 'var(--bad)' }}><TriangleAlert size={12} className="ico" /> scan failed</span> : `scanned ${ago(c.lastScannedAt)}`}
                   </div>
                 </div>
                 {me.canWrite && (
@@ -299,7 +300,7 @@ function Competitors({ me }: { me: Me }) {
 
           {ads && ads.data.length === 0 && (
             <div className="card muted" style={{ textAlign: 'center', padding: 40, marginTop: 14 }}>
-              {view === 'saved' ? 'Nothing saved yet. Tap ☆ on an ad to keep it in your swipe file.' : list.libraries ? 'No ads match. Try another filter, or scan again.' : 'Connect an ad library, then scan.'}
+              {view === 'saved' ? 'Nothing saved yet. Tap the star on an ad to keep it in your swipe file.' : list.libraries ? 'No ads match. Try another filter, or scan again.' : 'Connect an ad library, then scan.'}
             </div>
           )}
 
@@ -343,7 +344,7 @@ function AdCard({ ad, index, maxDays, onSave }: { ad: Ad; index: number; maxDays
           <motion.button className={`save-btn ${ad.savedAt ? 'on' : ''}`} onClick={onSave} whileTap={{ scale: 0.8 }} aria-label={ad.savedAt ? 'Remove from swipe file' : 'Save to swipe file'}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={ad.savedAt ? 'on' : 'off'} initial={{ scale: 0.3, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0.3 }} transition={spring}>
-                {ad.savedAt ? '★' : '☆'}
+                <Star size={16} fill={ad.savedAt ? 'currentColor' : 'none'} />
               </motion.span>
             </AnimatePresence>
           </motion.button>
@@ -351,7 +352,7 @@ function AdCard({ ad, index, maxDays, onSave }: { ad: Ad; index: number; maxDays
       </header>
 
       <div className="ad-badges">
-        {ad.winner && <span className="badge winner-badge">🏆 Winner</span>}
+        {ad.winner && <span className="badge winner-badge"><Trophy size={11} className="ico" /> Winner</span>}
         {ad.isNew && <span className="badge draft">New</span>}
         {ad.active ? <span className="badge active">Running</span> : <span className="badge">Stopped</span>}
       </div>
@@ -363,7 +364,7 @@ function AdCard({ ad, index, maxDays, onSave }: { ad: Ad; index: number; maxDays
       ) : null}
 
       {ad.body && <p className="ad-body">{ad.body}</p>}
-      {ad.title && <div className="ad-cta">{ad.title} →</div>}
+      {ad.title && <div className="ad-cta">{ad.title} <ArrowRight size={13} className="ico" /></div>}
 
       <footer>
         <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
@@ -380,7 +381,7 @@ function AdCard({ ad, index, maxDays, onSave }: { ad: Ad; index: number; maxDays
           <span className="muted" style={{ fontSize: 11.5 }}>Since {ad.startedAt ? new Date(ad.startedAt).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }) : '–'}</span>
           {ad.snapshotUrl && (
             <a href={ad.snapshotUrl} target="_blank" rel="noreferrer noopener" className="ad-link">
-              View ad ↗
+              View ad <ArrowUpRight size={13} className="ico" />
             </a>
           )}
         </div>
@@ -488,11 +489,11 @@ function Finder({ onTracked }: { onTracked: () => void }) {
                     <div className="cpt-name">{a.name}</div>
                     <div className="muted cpt-meta">{a.sellerName}</div>
                     <div className="muted cpt-meta">
-                      {a.rating != null && `★ ${a.rating}`} {a.ratingCount != null && `· ${compact(a.ratingCount)} ratings`}
+                      {a.rating != null && <><Star size={11} className="ico star" /> {a.rating}</>} {a.ratingCount != null && `· ${compact(a.ratingCount)} ratings`}
                     </div>
                   </div>
                   <motion.button className={a.tracked ? 'ghost' : ''} disabled={a.tracked || adding === a.iosAppStoreId} onClick={() => track(a)} whileTap={{ scale: 0.92 }} layout>
-                    {a.tracked ? '✓ Tracked' : adding === a.iosAppStoreId ? 'Scanning…' : 'Track'}
+                    {a.tracked ? <><Check size={14} /> Tracked</> : adding === a.iosAppStoreId ? 'Scanning…' : 'Track'}
                   </motion.button>
                 </Item>
               ))}
@@ -528,7 +529,7 @@ function BriefPanel({ competitorIds }: { competitorIds: string[] }) {
   return (
     <div className="ai-box" style={{ marginTop: 16 }}>
       <div className="row">
-        <span className="ai-spark">✦</span>
+        <span className="ai-spark"><Sparkles size={13} /></span>
         <div className="grow">
           <b>Creative brief</b>
           <div className="muted" style={{ fontSize: 12.5 }}>

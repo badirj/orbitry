@@ -87,8 +87,8 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
       <div className="row" style={{ gap: 8, margin: '12px 0' }}>
         <select value={filter.maxRating} onChange={(e) => setFilter({ ...filter, maxRating: e.target.value })}>
           <option value="">All ratings</option>
-          <option value="2">1–2★</option>
-          <option value="3">1–3★</option>
+          <option value="2">1–2 stars</option>
+          <option value="3">1–3 stars</option>
         </select>
         <select value={filter.days} onChange={(e) => setFilter({ ...filter, days: e.target.value })}>
           <option value="7">7 days</option>

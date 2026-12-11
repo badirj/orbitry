@@ -22,11 +22,11 @@ const stateOf = (seed: string, c: (typeof CAMPAIGNS)[number]) => {
 
 const FANS = ['maya.codes', 'streakqueen', 'dev_onur', 'lena.habits', 'tomasz_k', 'aylin.runs', 'jules', 'noah_builds'];
 const LINES = [
-  'This is exactly what I needed, downloading now 🔥',
+  'This is exactly what I needed, downloading now!',
   'Does it work offline?',
   'How is this different from the other habit apps?',
   'Love the new widgets! Any plans for Apple Watch?',
-  'The streak freeze saved me this week 😅',
+  'The streak freeze saved me this week, honestly',
   'Is there an Android version?',
   'Lost my streak after the update, can you help?',
   'Price is a bit high for students. Any discount?',
@@ -80,10 +80,10 @@ const HOOKS = [
   'Stop scrolling. This app replaced 4 others on my phone.',
   'I tried {name} for 30 days. Here is what changed.',
   'POV: your mornings finally have a system',
-  'The app therapists keep recommending 👀',
+  'The app therapists keep recommending',
   'Why does nobody talk about this feature?',
   '{name} just hit #1 in its category. Free for 7 days.',
-  'Rate this setup 1-10 👇',
+  'Rate this setup from 1 to 10',
   'Me before {name} vs. me after',
   'Things I wish I knew before downloading {name}',
   '3 reasons people switch to {name}',

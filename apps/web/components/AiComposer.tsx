@@ -1,5 +1,6 @@
 'use client';
 
+import { Check, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -53,7 +54,7 @@ export function AiComposer({ appId, platforms, onUse }: { appId?: string; platfo
   if (!status.enabled) {
     return (
       <div className="ai-box muted" style={{ fontSize: 13 }}>
-        <span className="ai-spark">✦</span> The writing assistant is off. Set <code>ANTHROPIC_API_KEY</code> on the server to get caption ideas that learn from your best posts.
+        <span className="ai-spark"><Sparkles size={13} /></span> The writing assistant is off. Set <code>ANTHROPIC_API_KEY</code> on the server to get caption ideas that learn from your best posts.
       </div>
     );
   }
@@ -74,7 +75,7 @@ export function AiComposer({ appId, platforms, onUse }: { appId?: string; platfo
   return (
     <div className="ai-box">
       <div className="row" style={{ gap: 8, marginBottom: 8 }}>
-        <span className="ai-spark">✦</span>
+        <span className="ai-spark"><Sparkles size={13} /></span>
         <strong className="grow">Write with AI</strong>
         <span className="muted" style={{ fontSize: 11 }}>{status.model}</span>
       </div>
@@ -94,7 +95,7 @@ export function AiComposer({ appId, platforms, onUse }: { appId?: string; platfo
         ))}
         <span className="grow" />
         <motion.button type="button" className="primary" onClick={write} disabled={busy} whileTap={{ scale: 0.96 }}>
-          {busy ? 'Writing…' : result ? '↻ Try again' : '✦ Write 3 options'}
+          {busy ? <Loader2 size={14} className="spin-icon" /> : result ? <RefreshCw size={14} /> : <Sparkles size={14} />} {busy ? 'Writing…' : result ? 'Try again' : 'Write 3 options'}
         </motion.button>
       </div>
 
@@ -137,7 +138,7 @@ export function AiComposer({ appId, platforms, onUse }: { appId?: string; platfo
                         onUse(v.text, v.hook);
                       }}
                     >
-                      {used === i ? '✓ Using' : 'Use'}
+                      {used === i ? <><Check size={13} /> Using</> : 'Use'}
                     </button>
                   </div>
                 </motion.div>

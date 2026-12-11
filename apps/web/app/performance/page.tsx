@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -106,7 +107,7 @@ function Performance() {
         <div className="list">{[0, 1, 2, 3].map((i) => <div key={i} className="card shimmer" style={{ height: 70 }} />)}</div>
       ) : res.data.length === 0 ? (
         <div className="card muted" style={{ textAlign: 'center', padding: 36 }}>
-          No published posts in the last {days} days. <Link href="/calendar">Plan one in the calendar →</Link>
+          No published posts in the last {days} days. <Link href="/calendar">Plan one in the calendar <ArrowRight size={12} className="ico" /></Link>
         </div>
       ) : (
         <motion.div className="list" layout>
@@ -129,7 +130,7 @@ function Performance() {
                     {p.platforms.map((x) =>
                       x.url ? (
                         <a key={x.provider} className="badge" href={x.url} target="_blank" rel="noreferrer">
-                          {PROVIDER[x.provider] ?? x.provider} ↗
+                          {PROVIDER[x.provider] ?? x.provider} <ArrowUpRight size={11} className="ico" />
                         </a>
                       ) : (
                         <span key={x.provider} className="badge">{PROVIDER[x.provider] ?? x.provider}</span>

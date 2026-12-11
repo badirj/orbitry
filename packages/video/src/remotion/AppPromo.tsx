@@ -79,7 +79,7 @@ function Features({ p }: { p: AppPromoProps }) {
                 transform: `translateX(${(1 - s) * -80}px)`,
               }}
             >
-              <span style={{ color: p.colors.accent }}>✓ </span>
+              <svg viewBox="0 0 24 24" width="1em" height="1em" style={{ marginRight: '0.35em', verticalAlign: '-0.12em' }} fill="none" stroke={p.colors.accent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
               {f}
             </div>
           );

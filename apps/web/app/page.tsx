@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowDown, ArrowRight, ArrowUp, Flame } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -15,7 +16,7 @@ import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
 interface Kpi { total: number; previous: number; series: number[] }
 interface Home {
   period: { from: string; to: string; days: number };
-  apps: { id: string; name: string; revenue: number; spend: number; installs: number }[];
+  apps: { id: string; name: string; iconUrl: string | null; revenue: number; spend: number; installs: number }[];
   kpis: Record<string, Kpi>;
   upcoming: { id: string; title: string | null; caption: string; at: string }[];
   pendingApprovals: number;
@@ -97,13 +98,13 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
           <p className="muted row" style={{ margin: 0, gap: 8 }}>
             {app ? <AppIcon src={app.iconUrl} name={app.name} size={18} /> : null}
             <span>{app ? app.name : 'All apps'} ·</span>
-            Last {home.period.days} days · {home.period.from} → {home.period.to}, compared with the {home.period.days} days before
+            Last {home.period.days} days · {home.period.from} – {home.period.to}, compared with the {home.period.days} days before
           </p>
         </div>
         {home.posting.streakWeeks > 0 && (
           <motion.div className="card streak" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', delay: 0.3 }} style={{ padding: '10px 14px' }}>
-            <motion.span animate={{ scale: [1, 1.18, 1] }} transition={{ repeat: Infinity, duration: 1.8 }}>
-              🔥
+            <motion.span className="streak-flame" animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1.8 }}>
+              <Flame size={16} />
             </motion.span>
             {home.posting.streakWeeks}-week posting streak
           </motion.div>
@@ -152,7 +153,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
                   <CountUp value={c.value} format={c.fmt} />
                 </span>
                 <span className={`delta ${delta === null ? 'muted' : good ? 'up' : 'down'}`}>
-                  {delta === null ? 'latest day' : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1)}% vs previous`}
+                  {delta === null ? 'latest day' : <>{delta > 0 ? <ArrowUp size={12} className="ico" /> : <ArrowDown size={12} className="ico" />} {Math.abs(delta).toFixed(1)}% vs previous</>}
                 </span>
                 <Sparkline data={c.series} color={c.color} id={c.key} />
               </Item>
@@ -165,7 +166,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
         <>
           <div className="section-head">
             <h2>This month’s goals</h2>
-            <Link href="/goals" className="link-arrow">All goals →</Link>
+            <Link href="/goals" className="link-arrow">All goals <ArrowRight size={13} /></Link>
           </div>
           <Stagger className="home-goals">
             {goals.slice(0, 4).map((g) => (
@@ -196,7 +197,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
         <>
           <div className="section-head">
             <h2>Orbitry noticed</h2>
-            <Link href="/insights" className="link-arrow">All insights →</Link>
+            <Link href="/insights" className="link-arrow">All insights <ArrowRight size={13} /></Link>
           </div>
           <Stagger className="home-insights">
             {noticed.map((i) => (
@@ -220,7 +221,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
             <div className="row">
               <strong className="grow">Apps</strong>
               <Link href="/apps" className="muted" style={{ fontSize: 12 }}>
-                All apps →
+                All apps <ArrowRight size={12} className="ico" />
               </Link>
             </div>
             <div className="list" style={{ marginTop: 12 }}>
@@ -228,9 +229,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
               {home.apps.map((a, i) => (
                 <Link key={a.id} href={`/apps/${a.id}`} style={{ textDecoration: 'none' }}>
                   <div className="row" style={{ padding: '8px 0' }}>
-                    <span className="brand-mark" style={{ width: 30, height: 30, fontSize: 13, filter: `hue-rotate(${i * 55}deg)` }}>
-                      {a.name[0]}
-                    </span>
+                    <AppIcon src={a.iconUrl} name={a.name} size={30} />
                     <div className="grow">
                       <div>{a.name}</div>
                       <div style={{ height: 4, borderRadius: 4, background: 'var(--panel-hover)', marginTop: 6, overflow: 'hidden' }}>
@@ -277,7 +276,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
             <div className="row">
               <strong className="grow">Up next</strong>
               <Link href="/calendar" className="muted" style={{ fontSize: 12 }}>
-                Calendar →
+                Calendar <ArrowRight size={12} className="ico" />
               </Link>
             </div>
             <div className="list" style={{ marginTop: 10 }}>
@@ -298,7 +297,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
               <div className="row">
                 <strong className="grow">Top posts (30d)</strong>
                 <Link href="/performance" className="muted" style={{ fontSize: 12 }}>
-                  Performance →
+                  Performance <ArrowRight size={12} className="ico" />
                 </Link>
               </div>
               <div className="list" style={{ marginTop: 10 }}>

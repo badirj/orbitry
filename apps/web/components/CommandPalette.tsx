@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Crosshair, House, Inbox, KeyRound, Lightbulb, Target, LayoutGrid, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Users, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Clapperboard, Crosshair, House, Inbox, KeyRound, LayoutGrid, Lightbulb, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Target, Users, Zap, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 
 interface Cmd { id: string; group: string; label: string; hint?: React.ReactNode; run: () => void }
@@ -54,8 +54,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       ...NAV.map((n) => ({ id: n.href, group: 'Go to', label: n.label, hint: <n.icon size={15} />, run: go(n.href) })),
       ...apps.map((a) => ({ id: a.id, group: 'Apps', label: a.name, hint: <LayoutGrid size={15} />, run: go(`/apps/${a.id}`) })),
       { id: 'new-post', group: 'Create', label: 'New post', hint: <Plus size={15} />, run: go('/content') },
-      { id: 'new-video', group: 'Create', label: 'Render a video', hint: '▶', run: go('/content#videos') },
-      { id: 'new-rule', group: 'Create', label: 'Automation rule', hint: '⚡', run: go('/rules') },
+      { id: 'new-video', group: 'Create', label: 'Render a video', hint: <Clapperboard size={15} />, run: go('/content#videos') },
+      { id: 'new-rule', group: 'Create', label: 'Automation rule', hint: <Zap size={15} />, run: go('/rules') },
       { id: 'new-app', group: 'Create', label: 'Add an app', hint: <Plus size={15} />, run: go('/welcome') },
     ],
     [apps],

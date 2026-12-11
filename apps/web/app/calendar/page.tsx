@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -144,11 +145,11 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
           </p>
         </div>
         <button className="ghost" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week">
-          ←
+          <ChevronLeft size={16} />
         </button>
         <button onClick={() => setWeek(startOfWeek(new Date()))}>This week</button>
         <button className="ghost" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week">
-          →
+          <ChevronRight size={16} />
         </button>
         {canWrite && <button onClick={() => setShowSlots((s) => !s)}>Posting slots</button>}
       </div>
@@ -224,7 +225,7 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
                           {it.post.providers.map((p) =>
                             p.url ? (
                               <a key={p.provider} href={p.url} target="_blank" rel="noreferrer" style={{ marginRight: 6 }}>
-                                {p.provider} ↗
+                                {p.provider} <ArrowUpRight size={12} className="ico" />
                               </a>
                             ) : (
                               <span key={p.provider} style={{ marginRight: 6 }}>
@@ -261,7 +262,7 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
             <div className="cap">{ghost.label || 'Untitled'}</div>
-            <div className="time">{over ? (view.freeSlots.includes(over) ? '→ ' + hm(over) : 'Drop to move to this day') : 'Drag to a day or a free slot'}</div>
+            <div className="time">{over ? (view.freeSlots.includes(over) ? 'Move to ' + hm(over) : 'Drop to move to this day') : 'Drag to a day or a free slot'}</div>
           </motion.div>
         )}
       </AnimatePresence>

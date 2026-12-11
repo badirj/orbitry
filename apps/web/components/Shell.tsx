@@ -1,9 +1,11 @@
 'use client';
 
+import { OrbitryLogo, OrbitryMark } from './Brand';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useApps } from '@/lib/current-app';
+import { useApps, useCurrentApp } from '@/lib/current-app';
+import { AppBackdrop } from './AppBackdrop';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { LogOut, Menu, Search } from 'lucide-react';
@@ -34,6 +36,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const apps = useApps();
+  const { app: currentApp } = useCurrentApp(apps);
   // No apps yet: start with onboarding, except on setup pages.
   const needsOnboarding = !!me?.canWrite && apps?.length === 0 && !/^\/(settings|agents|connectors|approvals)/.test(path);
   useEffect(() => {
@@ -107,8 +110,15 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const tabs = ['/', '/content', '/competitors', '/inbox'];
   return (
     <ToastProvider>
+      <AppBackdrop app={currentApp} />
       <div className="layout">
         <aside className="sidebar">
+          <div className="side-brand">
+            <Link href="/" aria-label="Orbitry home"><OrbitryLogo size={24} /></Link>
+            <a href="https://github.com/badirj/orbitry" target="_blank" rel="noreferrer" className="gh-link" title="Orbitry on GitHub" aria-label="Orbitry on GitHub">
+              <span className="brand-glyph" style={{ WebkitMaskImage: 'url(/logos/github.svg)', maskImage: 'url(/logos/github.svg)', width: 15, height: 15 }} />
+            </a>
+          </div>
           <AppSwitcher workspace={workspace?.name} />
           <nav className="nav-scroll">{nav('nav-pill')}</nav>
           <div className="spacer" />
@@ -122,7 +132,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
               <Menu size={18} />
             </button>
             <Link href="/" className="brand mobile-brand">
-              <span className="brand-mark" />
+              <OrbitryMark size={26} />
             </Link>
             <button className="search-trigger" onClick={() => setPalette(true)} aria-label="Open command palette">
               <Search size={14} /> Search or jump to… <kbd>Ctrl K</kbd>

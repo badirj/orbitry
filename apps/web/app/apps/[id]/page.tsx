@@ -1,5 +1,7 @@
 'use client';
 
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
+import { AppCover } from '@/components/AppBackdrop';
 import { Fragment, use, useEffect, useState } from 'react';
 import { CampaignAds } from '@/components/CampaignAds';
 import { Shell } from '@/components/Shell';
@@ -132,20 +134,21 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
 
   return (
     <>
-      <div className="row">
-        <div className="grow">
-          <div className="row" style={{ gap: 14 }}>
-            {app && <AppIcon src={app.iconUrl} name={app.name} size={52} />}
+      <div className="app-hero card">
+        {app && <AppCover app={{ ...app, id }} />}
+        <div className="grow" style={{ position: 'relative' }}>
+          <div className="row" style={{ gap: 16 }}>
+            {app && <AppIcon src={app.iconUrl} name={app.name} size={64} />}
             <div>
-              <h1 style={{ margin: 0 }}>{app?.name ?? '…'}</h1>
+              <h1 style={{ margin: 0, fontSize: 26 }}>{app?.name ?? '…'}</h1>
               <div className="muted" style={{ fontSize: 12.5 }}>
                 {[app?.iosBundleId, app?.androidPackage, app?.iosAppStoreId && `App Store #${app.iosAppStoreId}`].filter(Boolean).join(' · ') || 'No store ids yet'}
               </div>
             </div>
           </div>
-          {ov && <p className="muted">{ov.window.from} → {ov.window.to}, compared with the previous {days} days</p>}
+          {ov && <p className="muted" style={{ margin: '14px 0 0', fontSize: 12.5 }}>{ov.window.from} – {ov.window.to}, compared with the previous {days} days</p>}
         </div>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+        <select style={{ position: 'relative', alignSelf: 'flex-start' }} value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[7, 14, 30, 90].map((d) => (
             <option key={d} value={d}>Last {d} days</option>
           ))}
@@ -161,7 +164,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
               <div className="value">{k.f(ov?.current[k.key])}</div>
               {change !== null && change !== undefined && (
                 <div className={`delta ${change >= 0 ? 'up' : 'down'}`}>
-                  {change >= 0 ? '▲' : '▼'} {fmt.pct(Math.abs(change))}
+                  {change >= 0 ? <ArrowUp size={12} className="ico" /> : <ArrowDown size={12} className="ico" />} {fmt.pct(Math.abs(change))}
                 </div>
               )}
             </div>
@@ -172,7 +175,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
           <div className="value">{fmt.ratio(ov?.derived.current.roas)}</div>
         </div>
         <div className="card kpi">
-          <div className="label">Trial → paid</div>
+          <div className="label">Trial to paid</div>
           <div className="value">{fmt.pct(ov?.derived.current.trial_to_paid)}</div>
         </div>
       </div>
@@ -201,7 +204,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                   <tr>
                     <td>
                       <button className="ghost expand" aria-label={`Ads in ${c.name}`} aria-expanded={openAds === c.id} onClick={() => setOpenAds(openAds === c.id ? null : c.id)}>
-                        <span className={`caret-r ${openAds === c.id ? 'open' : ''}`}>▸</span>
+                        <ChevronRight size={14} className={`caret-r ${openAds === c.id ? 'open' : ''}`} />
                       </button>
                       <span style={{ display: "inline-flex", verticalAlign: "middle", marginRight: 8 }}><BrandLogo id={c.provider} size={20} /></span>{c.name}
                     </td>

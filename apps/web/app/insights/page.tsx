@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Lightbulb, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Lightbulb, Loader2, RefreshCw, Sparkles, Star, X } from 'lucide-react';
 import { InsightIcon } from '@/components/InsightIcon';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
@@ -215,7 +215,7 @@ function Change({ d, money, inverse }: { d: Delta; money?: boolean; inverse?: bo
       <span className="value">{money ? usd(d.value) : num(d.value)}</span>
       {change !== null ? (
         <span className={`delta ${good ? 'up' : 'down'}`}>
-          {change >= 0 ? '▲' : '▼'} {Math.abs(Math.round(change * 100))}% vs week before
+          {change >= 0 ? <ArrowUp size={12} className="ico" /> : <ArrowDown size={12} className="ico" />} {Math.abs(Math.round(change * 100))}% vs week before
         </span>
       ) : (
         <span className="delta muted">no data the week before</span>
@@ -399,7 +399,7 @@ function Reports() {
           )}
 
           <div className="report-foot">
-            <span><b>{d.reviews.count}</b> reviews{d.reviews.averageRating != null && <> · ★ {d.reviews.averageRating}</>}</span>
+            <span><b>{d.reviews.count}</b> reviews{d.reviews.averageRating != null && <> · <Star size={12} className="ico star" /> {d.reviews.averageRating}</>}</span>
             <span><b>{d.postsPublished}</b> posts published</span>
             <span><b>{d.insights.length}</b> things noticed</span>
           </div>

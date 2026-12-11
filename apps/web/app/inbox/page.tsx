@@ -1,5 +1,6 @@
 'use client';
 
+import { CheckCheck, Heart, RefreshCw, Sparkles , Inbox as InboxIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Typewriter, useAi } from '@/components/AiComposer';
@@ -88,7 +89,7 @@ function Inbox({ canWrite }: { canWrite: boolean }) {
         </div>
         <button onClick={refreshAll} disabled={refreshing}>
           <motion.span style={{ display: 'inline-block' }} animate={refreshing ? { rotate: 360 } : { rotate: 0 }} transition={refreshing ? { repeat: Infinity, duration: 0.9, ease: 'linear' } : {}}>
-            ↻
+            <RefreshCw size={14} />
           </motion.span>{' '}
           Refresh
         </button>
@@ -110,7 +111,7 @@ function Inbox({ canWrite }: { canWrite: boolean }) {
         <div className="list">{[0, 1, 2].map((i) => <div key={i} className="card shimmer" style={{ height: 96 }} />)}</div>
       ) : data.length === 0 ? (
         <motion.div className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ textAlign: 'center', padding: 40 }}>
-          <div style={{ fontSize: 34 }}>{tab === 'open' ? '🎉' : '∅'}</div>
+          <span className="empty-icon" style={{ margin: '0 auto 10px' }}>{tab === 'open' ? <CheckCheck size={20} /> : <InboxIcon size={20} />}</span>
           <strong>{tab === 'open' ? 'Inbox zero' : 'Nothing here'}</strong>
           <p className="muted" style={{ marginTop: 4 }}>
             {tab === 'open' ? 'New comments on YouTube and Instagram posts show up here within 15 minutes.' : 'Comments you handle land in this tab.'}
@@ -189,7 +190,7 @@ function CommentCard({ c, i, canWrite, onHandled }: { c: Comment; i: number; can
             <strong>@{name}</strong>
             <span className="badge">{PROVIDER[c.provider] ?? c.provider}</span>
             {intent && <span className={`badge ${intent === 'complaint' || intent === 'support' ? 'failed' : intent === 'spam' ? '' : 'published'}`}>{intent}</span>}
-            <span className="muted grow" style={{ fontSize: 12 }}>{ago(c.commentedAt)} ago{c.likeCount ? ` · ♥ ${c.likeCount}` : ''}</span>
+            <span className="muted grow" style={{ fontSize: 12 }}>{ago(c.commentedAt)} ago{c.likeCount ? <> · <Heart size={11} className="ico" /> {c.likeCount}</> : ''}</span>
           </div>
           <div style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>{c.body}</div>
           <div className="quote">
@@ -215,7 +216,7 @@ function CommentCard({ c, i, canWrite, onHandled }: { c: Comment; i: number; can
               <div className="row" style={{ marginTop: 8, gap: 8 }}>
                 {ai?.enabled && (
                   <motion.button whileTap={{ scale: 0.95 }} onClick={draft} disabled={!!busy}>
-                    <span className="ai-spark" style={{ width: 18, height: 18, fontSize: 10, marginRight: 6 }}>✦</span>
+                    <span className="ai-spark" style={{ width: 18, height: 18, marginRight: 6 }}><Sparkles size={11} /></span>
                     {busy === 'draft' ? 'Drafting…' : drafted ? 'Redraft' : 'Draft reply'}
                   </motion.button>
                 )}

@@ -220,7 +220,7 @@ function reviewHandlers(ctx: CoreContext): ActionHandler[] {
           params: { reviewId: row.id, text: p.text },
           diff: { reply: [row.replyBody, p.text] },
           decision,
-          summary: `Reply to ${row.rating}★ ${connector!.name} review "${(row.title || row.body).slice(0, 60)}"`,
+          summary: `Reply to ${row.rating}-star ${connector!.name} review "${(row.title || row.body).slice(0, 60)}"`,
         };
       },
       async execute(req) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { AppCover } from '@/components/AppBackdrop';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -49,6 +50,7 @@ function Apps({ canWrite }: { canWrite: boolean }) {
           return (
             <Item key={a.id}>
               <Link href={`/apps/${a.id}`} className="card app-card">
+                <AppCover app={a} />
                 <div className="row" style={{ gap: 12 }}>
                   <AppIcon src={a.iconUrl} name={a.name} size={46} />
                   <div style={{ minWidth: 0, flex: 1 }}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useState } from 'react';
 
@@ -31,7 +32,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               exit={{ opacity: 0, x: 40, transition: { duration: 0.2 } }}
               transition={{ type: 'spring', stiffness: 420, damping: 30 }}
             >
-              <span>{t.kind === 'ok' ? '✓' : t.kind === 'err' ? '!' : '•'}</span>
+              <span className={`toast-ico ${t.kind}`}>{t.kind === 'ok' ? <CircleCheck size={16} /> : t.kind === 'err' ? <CircleAlert size={16} /> : <Info size={16} />}</span>
               <span>{t.text}</span>
             </motion.div>
           ))}

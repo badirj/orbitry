@@ -13,9 +13,9 @@ function Quote({ p }: { p: ReviewQuoteProps }) {
         {Array.from({ length: 5 }, (_, i) => {
           const s = spring({ frame: frame - i * 4, fps, config: { damping: 10 } });
           return (
-            <span key={i} style={{ fontSize: width * 0.08, color: i < p.rating ? '#FBBF24' : '#475569', transform: `scale(${s})`, display: 'inline-block' }}>
-              ★
-            </span>
+            <svg key={i} viewBox="0 0 24 24" width={width * 0.08} height={width * 0.08} style={{ transform: `scale(${s})` }} fill={i < p.rating ? '#FBBF24' : '#475569'}>
+              <path d="M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95L12 2.5z" />
+            </svg>
           );
         })}
       </div>
