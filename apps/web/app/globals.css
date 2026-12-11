@@ -707,3 +707,44 @@ form.card .row > label:not(.scope-chip) { flex: 1 1 120px; }
 .home-insight { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--panel); text-decoration: none; color: inherit; }
 .home-insight:hover { border-color: var(--border-strong); background: var(--panel-hover); }
 @media (max-width: 960px) { .reports { flex-direction: column; } .report-list { width: 100%; position: static; } .insight-spark { display: none; } .num-cell { min-width: 60px; } }
+
+/* ---------- Phase 11: goals ---------- */
+.goal-summary { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 16px 0 4px; font-size: 13px; color: var(--muted); }
+.goal-summary .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+.dot.good { background: var(--good); box-shadow: 0 0 8px rgba(52,211,153,0.6); }
+.dot.warn { background: var(--warn); box-shadow: 0 0 8px rgba(251,191,36,0.6); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 8px rgba(251,113,133,0.6); }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 14px; }
+.goal { display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; }
+.goal::after { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; opacity: 0.8; }
+.goal.on_track::after, .goal.achieved::after { background: linear-gradient(90deg, transparent, var(--good), transparent); }
+.goal.at_risk::after { background: linear-gradient(90deg, transparent, var(--warn), transparent); }
+.goal.off_track::after { background: linear-gradient(90deg, transparent, var(--bad), transparent); }
+.goal-all { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 9px; font-weight: 700; color: var(--muted); background: rgba(255,255,255,0.06); border: 1px solid var(--border); }
+.goal-status { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.goal-status.on_track, .goal-status.achieved { color: var(--good); background: rgba(52,211,153,0.12); }
+.goal-status.at_risk { color: var(--warn); background: rgba(251,191,36,0.12); }
+.goal-status.off_track { color: var(--bad); background: rgba(251,113,133,0.12); }
+.goal-nums { display: flex; align-items: baseline; gap: 8px; }
+.goal-nums .value { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.goal-bar { position: relative; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.06); overflow: hidden; }
+.goal-bar.thin { height: 5px; margin-top: 8px; }
+.goal-bar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; }
+.goal-bar .fc { background: rgba(255,255,255,0.12); }
+.goal-bar .done { background: linear-gradient(90deg, var(--accent), #a78bfa); }
+.goal.off_track .goal-bar .done, .home-goal:has(.off_track) .goal-bar .done { background: linear-gradient(90deg, #f43f5e, var(--bad)); }
+.goal.at_risk .goal-bar .done, .home-goal:has(.at_risk) .goal-bar .done { background: linear-gradient(90deg, #f59e0b, var(--warn)); }
+.goal-bar i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: 0.5; border-radius: 2px; }
+.pace { width: 100%; height: 86px; display: block; }
+.pace .target-line { stroke: var(--faint); stroke-dasharray: 2 4; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.goal-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.goal-foot b { color: var(--text); font-variant-numeric: tabular-nums; }
+.new-goal { margin-top: 16px; overflow: hidden; }
+.new-goal label { display: flex; flex-direction: column; gap: 5px; }
+.new-goal .unit-input { display: flex; width: 100%; }
+.new-goal .unit-input input { flex: 1; width: auto; text-align: left; }
+.new-goal .unit-input i { font-style: normal; color: var(--faint); padding: 0 4px 0 11px; }
+.new-goal .unit-input input + i { padding: 0 11px 0 4px; }
+.home-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.home-goal { display: block; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-decoration: none; color: inherit; }
+.home-goal:hover { border-color: var(--border-strong); background: var(--panel-hover); }

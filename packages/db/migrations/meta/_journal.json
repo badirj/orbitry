@@ -106,6 +106,13 @@
       "when": 1797018104480,
       "tag": "0014_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797018964110,
+      "tag": "0015_goals",
+      "breakpoints": true
     }
   ]
 }

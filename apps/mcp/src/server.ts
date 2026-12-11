@@ -163,6 +163,19 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
     );
   }
 
+  if (can('apps:write')) {
+    server.registerTool(
+      'set_goal',
+      {
+        title: 'Set a monthly goal',
+        description: 'Create a monthly goal, or change its target if one exists for that app and metric. Growth metrics are "at least" targets; spend is a monthly budget and cpi a cost cap ("at most"). Leave appId out for the whole workspace. ROAS is a ratio such as 1.5; money is in USD.',
+        inputSchema: { metric: z.enum(['revenue', 'installs', 'trials_started', 'new_subscriptions', 'roas', 'spend', 'cpi']), target: z.number().positive(), appId: z.string().optional() },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      run(async (a) => core.goals.set(actor, a)),
+    );
+  }
+
   if (can('campaigns:write')) {
     const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
     const reason = z.string().min(3).max(1000).describe('Why: shown to the human who approves it');
@@ -619,6 +632,16 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
         annotations: readOnly,
       },
       run(async (a) => core.insights.list(actor, a)),
+    );
+    server.registerTool(
+      'get_goals',
+      {
+        title: 'Monthly goals and pacing',
+        description: 'Monthly targets (revenue, installs, trials, subscriptions, ROAS, ad spend budget, CPI cap) with month-to-date actuals, the forecast at the last 7 days\' pace, status (achieved, on_track, at_risk, off_track) and what each remaining day must bring or may cost.',
+        inputSchema: { appId: z.string().optional() },
+        annotations: readOnly,
+      },
+      run(async (a) => core.goals.list(actor, a)),
     );
     server.registerTool(
       'get_weekly_report',

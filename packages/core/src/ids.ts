@@ -9,7 +9,7 @@ export function randomString(length: number): string {
   return out;
 }
 
-export type IdPrefix = 'usr' | 'ws' | 'app' | 'con' | 'key' | 'met' | 'evt' | 'aud' | 'cmp' | 'inv' | 'act' | 'rul' | 'rev' | 'ast' | 'pst' | 'ptg' | 'vid' | 'ins' | 'skn' | 'lnk' | 'idk' | 'cmt' | 'cpt' | 'cad' | 'kw' | 'sev' | 'isg' | 'rpt';
+export type IdPrefix = 'usr' | 'ws' | 'app' | 'con' | 'key' | 'met' | 'evt' | 'aud' | 'cmp' | 'inv' | 'act' | 'rul' | 'rev' | 'ast' | 'pst' | 'ptg' | 'vid' | 'ins' | 'skn' | 'lnk' | 'idk' | 'cmt' | 'cpt' | 'cad' | 'kw' | 'sev' | 'isg' | 'rpt' | 'gol';
 
 /** Prefixed, sortable-enough ids: `app_k3j9...`. */
 export function newId(prefix: IdPrefix): string {

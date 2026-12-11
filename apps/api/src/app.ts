@@ -524,6 +524,9 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/aso/events', async (c) =>
     c.json(await core.aso.events(c.get('actor'), { limit: c.req.query('limit') ? Number(c.req.query('limit')) : undefined, iosAppStoreId: c.req.query('iosAppStoreId') })),
   );
+  api.get('/goals', async (c) => c.json({ data: await core.goals.list(c.get('actor'), { appId: c.req.query('appId') }) }));
+  api.post('/goals', async (c) => c.json(await core.goals.set(c.get('actor'), await c.req.json()), 201));
+  api.delete('/goals/:id', async (c) => (await core.goals.remove(c.get('actor'), c.req.param('id')), c.body(null, 204)));
   api.get('/insights', async (c) =>
     c.json(await core.insights.list(c.get('actor'), { status: c.req.query('status') as never, appId: c.req.query('appId'), limit: c.req.query('limit') as never })),
   );

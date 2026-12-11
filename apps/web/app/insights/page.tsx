@@ -12,11 +12,12 @@ import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useApps, useCurrentApp } from '@/lib/current-app';
+import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
 
 interface Insight {
   id: string;
   appId: string | null;
-  kind: 'anomaly' | 'fatigue' | 'stale';
+  kind: 'anomaly' | 'fatigue' | 'stale' | 'goal';
   severity: 'good' | 'info' | 'warn' | 'bad';
   title: string;
   body: string;
@@ -39,6 +40,7 @@ interface Report {
     reviews: { count: number; averageRating: number | null };
     postsPublished: number;
     insights: { id: string; severity: string; title: string }[];
+    goals?: { id: string; label: string; app: string | null; metric: string; target: number; actual: number | null; forecast: number | null; status: Goal['status'] }[];
   };
   narrative: { headline: string; summary: string; wins: string[]; risks: string[]; next: string[] } | null;
 }
@@ -47,6 +49,7 @@ const KINDS = [
   ['', 'All'],
   ['anomaly', 'Anomalies'],
   ['fatigue', 'Creative fatigue'],
+  ['goal', 'Goals'],
   ['stale', 'Data health'],
 ] as const;
 const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -178,7 +181,12 @@ function Feed({ canWrite }: { canWrite: boolean }) {
                         <BrandLogo id={i.data.provider} size={18} /> {i.kind === 'fatigue' ? 'Campaign' : 'Source'}
                       </span>
                     )}
-                    {i.appId && i.kind !== 'anomaly' && (
+                    {i.kind === 'goal' && (
+                      <Link href="/goals" className="link-arrow">
+                        Open goals <ArrowRight size={13} />
+                      </Link>
+                    )}
+                    {i.appId && (i.kind === 'fatigue' || i.kind === 'stale') && (
                       <Link href={`/apps/${i.appId}`} className="link-arrow">
                         {i.kind === 'fatigue' ? 'Review the campaign' : 'Fix the connection'} <ArrowRight size={13} />
                       </Link>
@@ -365,6 +373,27 @@ function Reports() {
                     <span className="num-cell">{c.cpi == null ? '–' : `$${c.cpi.toFixed(2)}`}<small>CPI</small></span>
                   </div>
                 ))}
+              </div>
+            </>
+          )}
+
+          {!!d.goals?.length && (
+            <>
+              <h3>Goals this month</h3>
+              <div className="rows">
+                {d.goals.map((g) => {
+                  const look = { metric: g.metric, money: ['revenue', 'spend', 'cpi'].includes(g.metric), ratio: ['roas', 'cpi'].includes(g.metric) };
+                  const direction = g.metric === 'spend' || g.metric === 'cpi' ? 'at_most' : 'at_least';
+                  return (
+                    <div key={g.id} className="r">
+                      <span className="grow ellipsis">{g.label}{g.app && <span className="muted"> · {g.app}</span>}</span>
+                      <span className="num-cell">{fmtGoal(g.actual, look)}<small>so far</small></span>
+                      <span className="num-cell">{fmtGoal(g.forecast, look)}<small>forecast</small></span>
+                      <span className="num-cell">{fmtGoal(g.target, look)}<small>target</small></span>
+                      <span className={`goal-status ${g.status}`}>{statusLabel({ status: g.status, direction })}</span>
+                    </div>
+                  );
+                })}
               </div>
             </>
           )}

@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { useApps, useCurrentApp } from '@/lib/current-app';
 import { AppIcon } from '@/components/Logo';
 import { InsightIcon, type InsightLite } from '@/components/InsightIcon';
+import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
 
 interface Kpi { total: number; previous: number; series: number[] }
 interface Home {
@@ -40,7 +41,9 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
   const toast = useToast();
   const { appId, app } = useCurrentApp(useApps());
   const [noticed, setNoticed] = useState<InsightLite[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const load = () => {
+    api<{ data: Goal[] }>(`/goals${appId ? `?appId=${appId}` : ''}`).then((r) => setGoals(r.data)).catch(() => {});
     api<{ data: InsightLite[] }>(`/insights?status=open&limit=3${appId ? `&appId=${appId}` : ''}`).then((r) => setNoticed(r.data)).catch(() => {});
     return api<Home>(`/home${appId ? `?appId=${appId}` : ''}`).then(setHome);
   };
@@ -156,6 +159,37 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
             );
           })}
         </Stagger>
+      )}
+
+      {goals.length > 0 && (
+        <>
+          <div className="section-head">
+            <h2>This month’s goals</h2>
+            <Link href="/goals" className="link-arrow">All goals →</Link>
+          </div>
+          <Stagger className="home-goals">
+            {goals.slice(0, 4).map((g) => (
+              <Item key={g.id}>
+                <Link href="/goals" className="home-goal">
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="grow ellipsis" style={{ fontWeight: 600 }}>{g.label}{g.app && <span className="muted" style={{ fontWeight: 450 }}> · {g.app.name}</span>}</span>
+                    <span className={`goal-status ${g.status}`}>{statusLabel(g)}</span>
+                  </div>
+                  <div className="row" style={{ gap: 6, marginTop: 6, fontSize: 13 }}>
+                    <b>{fmtGoal(g.actual, g)}</b>
+                    <span className="muted">/ {fmtGoal(g.target, g)} · forecast {fmtGoal(g.forecast, g)}</span>
+                  </div>
+                  {!g.ratio && (
+                    <div className="goal-bar thin">
+                      <span className="fc" style={{ width: `${Math.min(100, ((g.forecast ?? 0) / g.target) * 100)}%` }} />
+                      <span className="done" style={{ width: `${Math.min(100, ((g.actual ?? 0) / g.target) * 100)}%` }} />
+                    </div>
+                  )}
+                </Link>
+              </Item>
+            ))}
+          </Stagger>
+        </>
       )}
 
       {noticed.length > 0 && (

@@ -304,6 +304,10 @@ Every hour Orbitry checks each app on its own:
 
 Findings show on the Insights page and on Home, and the warnings go to your Slack webhook. Every Monday it writes last week's growth report and posts it to Slack; an AI summary is optional. Agents can read both with the `get_insights` and `get_weekly_report` MCP tools.
 
+## Goals and pacing
+
+Set monthly targets (revenue, installs, trials, subscriptions, ROAS) and limits (ad spend budget, CPI cap) for an app or the whole workspace. Orbitry projects where the month will land at the last 7 days' pace. It shows what each remaining day needs, and warns on the Insights page and in Slack when a goal is at risk. Agents use `get_goals` and `set_goal`.
+
 ## Agent playbooks
 
 [`playbooks/`](playbooks/README.md) holds ready-made agent workflows written as standard `SKILL.md` skills:

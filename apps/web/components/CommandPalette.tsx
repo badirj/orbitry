@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Crosshair, House, Inbox, KeyRound, Lightbulb, LayoutGrid, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Users, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Crosshair, House, Inbox, KeyRound, Lightbulb, Target, LayoutGrid, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Users, Zap, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 
 interface Cmd { id: string; group: string; label: string; hint?: React.ReactNode; run: () => void }
@@ -12,6 +12,7 @@ export const NAV: { href: string; label: string; icon: LucideIcon; section: stri
   { href: '/', label: 'Home', icon: House, section: 'Overview' },
   { href: '/apps', label: 'Apps', icon: LayoutGrid, section: 'Overview' },
   { href: '/insights', label: 'Insights', icon: Lightbulb, section: 'Overview' },
+  { href: '/goals', label: 'Goals', icon: Target, section: 'Overview' },
   { href: '/performance', label: 'Performance', icon: ChartNoAxesCombined, section: 'Overview' },
   { href: '/calendar', label: 'Calendar', icon: CalendarDays, section: 'Overview' },
   { href: '/content', label: 'Content', icon: Sparkles, section: 'Grow' },

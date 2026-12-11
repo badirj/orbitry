@@ -765,7 +765,7 @@ export const insights = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
-    kind: text('kind').notNull(), // anomaly | fatigue | stale
+    kind: text('kind').notNull(), // anomaly | fatigue | stale | goal
     severity: text('severity').notNull(), // good | info | warn | bad
     title: text('title').notNull(),
     body: text('body').notNull(),
@@ -794,4 +794,25 @@ export const reports = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('reports_period_idx').on(t.workspaceId, t.periodFrom)],
+);
+
+/**
+ * Monthly targets. Each goal repeats every calendar month: "at least" for growth numbers,
+ * "at most" for budgets and cost caps. appId null means the whole workspace.
+ */
+export const goals = pgTable(
+  'goals',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    metric: text('metric').notNull(), // revenue | installs | trials_started | new_subscriptions | spend | roas | cpi
+    target: doublePrecision('target').notNull(),
+    direction: text('direction').notNull(), // at_least | at_most
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('goals_workspace_idx').on(t.workspaceId)],
 );

@@ -5,13 +5,14 @@ import { canAccessApp, requireScope, type Actor } from '../actor';
 import type { CoreContext } from '../context';
 import { AppError, notFound } from '../errors';
 import { newId } from '../ids';
+import { goalsService } from './goals';
 import { addDays, metricsService, today } from './metrics';
 import { notifyService } from './notify';
 
 type Severity = 'good' | 'info' | 'warn' | 'bad';
 interface Draft {
   appId: string | null;
-  kind: 'anomaly' | 'fatigue' | 'stale';
+  kind: 'anomaly' | 'fatigue' | 'stale' | 'goal';
   severity: Severity;
   title: string;
   body: string;
@@ -77,6 +78,7 @@ export function insightsService(ctx: CoreContext) {
   const { db } = ctx;
   const metrics = metricsService(ctx);
   const notify = notifyService(ctx);
+  const goals = goalsService(ctx);
   const lastRun = new Map<string, number>();
   const tag = (name: string, text: string) => `<${name}>\n${text.replace(/<\/?[a-z_]+>/gi, (m) => m.replace('<', '‹'))}\n</${name}>`;
 
@@ -172,6 +174,33 @@ export function insightsService(ctx: CoreContext) {
       });
     }
 
+    // 4. Monthly goals that will be missed (or were just reached).
+    const fmtGoal = (v: number | null, g: { money: boolean; ratio: boolean; metric: string }) =>
+      v === null ? 'n/a' : g.metric === 'roas' ? `${v.toFixed(2)}×` : g.ratio ? `${v.toFixed(2)}` : fmt(v, g.money);
+    for (const g of await goals.progress(system)) {
+      if (g.status === 'on_track' || !g.daysGone) continue;
+      const scope = g.app ? ` for ${g.app.name}` : '';
+      const budget = g.direction === 'at_most';
+      drafts.push({
+        appId: g.appId,
+        kind: 'goal',
+        severity: g.status === 'achieved' ? 'good' : g.status === 'at_risk' ? 'warn' : 'bad',
+        metric: g.metric,
+        title:
+          g.status === 'achieved'
+            ? `${g.label} goal reached${scope}`
+            : budget
+              ? `${g.label}${scope} is ${g.status === 'at_risk' ? 'close to' : 'over'} its limit`
+              : `${g.label} goal${scope} is ${g.status === 'at_risk' ? 'at risk' : 'off track'}`,
+        body:
+          g.status === 'achieved'
+            ? `${fmtGoal(g.actual, g)} so far against a target of ${fmtGoal(g.target, g)}, with ${g.daysInMonth - g.daysGone} days to go.`
+            : `At the last 7 days' pace the month ends at ${fmtGoal(g.forecast, g)} against a ${budget ? 'limit' : 'target'} of ${fmtGoal(g.target, g)}.${g.perDay !== null && g.perDay > 0 ? ` ${budget ? 'Stay under' : 'It needs'} ${fmtGoal(g.perDay, g)} a day from here.` : ''}`,
+        data: { goalId: g.id, target: g.target, actual: g.actual, forecast: g.forecast, month: g.month },
+        dedupeKey: `goal:${g.id}:${g.month}:${g.status}`,
+      });
+    }
+
     const added = await save(workspaceId, drafts);
     const loud = added.filter((i) => i.severity === 'bad' || i.severity === 'warn');
     if (loud.length) {
@@ -243,6 +272,7 @@ export function insightsService(ctx: CoreContext) {
       reviews: { count: reviewAgg?.n ?? 0, averageRating: reviewAgg?.avg == null ? null : Math.round(Number(reviewAgg.avg) * 100) / 100 },
       postsPublished: published?.n ?? 0,
       insights: notable.map((i) => ({ id: i.id, kind: i.kind, severity: i.severity, title: i.title })),
+      goals: (await goals.progress(system)).map((g) => ({ id: g.id, label: g.label, app: g.app?.name ?? null, metric: g.metric, target: g.target, actual: g.actual, forecast: g.forecast, status: g.status })),
     };
   }
 
