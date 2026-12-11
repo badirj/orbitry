@@ -1,5 +1,5 @@
 import { tables } from '@orbitry/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { SCOPES, requireUser, type Actor, type Scope } from '../actor';
 import type { CoreContext } from '../context';
@@ -82,6 +82,18 @@ export function apiKeysService(ctx: CoreContext) {
     },
 
     /** Bearer token -> actor, or null when the key is unknown, revoked or expired. */
+    /** What an MCP client did with a key: its initialize handshake, or a tool call. Best effort. */
+    async recordMcp(keyId: string, event: { client?: string; tool?: string }) {
+      await db
+        .update(tables.apiKeys)
+        .set({
+          mcpLastAt: new Date(),
+          ...(event.client ? { mcpClient: event.client.slice(0, 120) } : {}),
+          ...(event.tool ? { lastTool: event.tool.slice(0, 80), mcpCalls: sql`${tables.apiKeys.mcpCalls} + 1` } : {}),
+        })
+        .where(eq(tables.apiKeys.id, keyId));
+    },
+
     async authenticate(rawKey: string): Promise<(Actor & { type: 'api_key' }) | null> {
       if (!rawKey.startsWith(API_KEY_PREFIX)) return null;
       const [row] = await db.select().from(tables.apiKeys).where(eq(tables.apiKeys.keyHash, sha256(rawKey)));

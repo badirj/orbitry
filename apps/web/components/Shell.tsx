@@ -2,9 +2,12 @@
 
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useApps } from '@/lib/current-app';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { LogOut, Menu, Search } from 'lucide-react';
+import { AppSwitcher } from './AppSwitcher';
 import { CommandPalette, NAV } from './CommandPalette';
 import { ToastProvider } from './Toast';
 
@@ -27,6 +30,13 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const path = usePathname();
+  const router = useRouter();
+  const apps = useApps();
+  // No apps yet: start with onboarding, except on setup pages.
+  const needsOnboarding = !!me?.canWrite && apps?.length === 0 && !/^\/(settings|agents|connectors|approvals)/.test(path);
+  useEffect(() => {
+    if (needsOnboarding) router.replace('/welcome');
+  }, [needsOnboarding]);
   useEffect(() => setDrawer(false), [path]);
 
   useEffect(() => {
@@ -73,7 +83,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
                 {head}
                 <Link href={n.href} className={`nav-link ${active ? 'active' : ''}`}>
                   {active && <motion.span layoutId={pill} className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-                  <span className="icon">{n.icon}</span>
+                  <span className="icon"><n.icon size={16} strokeWidth={1.9} /></span>
                   {n.label}
                   {((n.href === '/approvals' && pending > 0) || (n.href === '/inbox' && inbox > 0)) && (
                     <motion.span key={n.href === '/inbox' ? inbox : pending} className="count" initial={{ scale: 0 }} animate={{ scale: 1 }}>
@@ -90,38 +100,28 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
     <ToastProvider>
       <div className="layout">
         <aside className="sidebar">
-          <Link href="/" className="brand">
-            <span className="brand-mark">◎</span> Orbitry
-          </Link>
-          {nav('nav-pill')}
+          <AppSwitcher workspace={workspace?.name} />
+          <nav className="nav-scroll">{nav('nav-pill')}</nav>
           <div className="spacer" />
           {me && (
-            <div className="me">
-              <div style={{ color: 'var(--text)' }}>{workspace?.name}</div>
-              <div>{me.user?.email}</div>
-              <button className="ghost" style={{ padding: '4px 0', marginTop: 6 }} onClick={logout}>
-                Sign out
-              </button>
-            </div>
+            <UserCard me={me} onLogout={logout} />
           )}
         </aside>
         <div>
           <div className="topbar">
             <button className="menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu">
-              <span />
-              <span />
-              <span />
+              <Menu size={18} />
             </button>
             <Link href="/" className="brand mobile-brand">
-              <span className="brand-mark">◎</span>
+              <span className="brand-mark" />
             </Link>
             <button className="search-trigger" onClick={() => setPalette(true)} aria-label="Open command palette">
-              <span>⌕</span> Search or jump to… <kbd>Ctrl K</kbd>
+              <Search size={14} /> Search or jump to… <kbd>Ctrl K</kbd>
             </button>
           </div>
           <main>
             <motion.div key={path} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
-              {me ? children(me) : <Skeleton />}
+              {me && !needsOnboarding ? children(me) : <Skeleton />}
             </motion.div>
           </main>
         </div>
@@ -141,19 +141,11 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
               dragElastic={{ left: 0.6, right: 0 }}
               onDragEnd={(_, i) => i.offset.x < -80 && setDrawer(false)}
             >
-              <Link href="/" className="brand">
-                <span className="brand-mark">◎</span> Orbitry
-              </Link>
-              {nav('drawer-pill')}
+              <AppSwitcher workspace={workspace?.name} />
+              <nav className="nav-scroll">{nav('drawer-pill')}</nav>
               <div className="spacer" />
               {me && (
-                <div className="me">
-                  <div style={{ color: 'var(--text)' }}>{workspace?.name}</div>
-                  <div>{me.user?.email}</div>
-                  <button className="ghost" style={{ padding: '4px 0', marginTop: 6 }} onClick={logout}>
-                    Sign out
-                  </button>
-                </div>
+                <UserCard me={me} onLogout={logout} />
               )}
             </motion.aside>
           </>
@@ -166,14 +158,14 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
           return (
             <Link key={href} href={href} className={`tabbar-item ${active ? 'on' : ''}`}>
               {active && <motion.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-              <span className="icon">{n.icon}</span>
+              <span className="icon"><n.icon size={16} strokeWidth={1.9} /></span>
               <span className="label">{n.label}</span>
               {href === '/inbox' && inbox > 0 && <span className="dot" />}
             </Link>
           );
         })}
         <button className={`tabbar-item`} onClick={() => setDrawer(true)}>
-          <span className="icon">☰</span>
+          <span className="icon"><Menu size={18} /></span>
           <span className="label">More</span>
         </button>
       </nav>
@@ -188,6 +180,22 @@ function Skeleton() {
       {[0, 1, 2, 3].map((i) => (
         <motion.div key={i} className="card" style={{ height: 120 }} animate={{ opacity: [0.4, 0.8, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.1 }} />
       ))}
+    </div>
+  );
+}
+
+function UserCard({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const label = me.user?.name ?? me.user?.email ?? '';
+  return (
+    <div className="me">
+      <span className="avatar">{label.slice(0, 1).toUpperCase()}</span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div className="ellipsis" style={{ color: 'var(--text)', fontWeight: 550 }}>{me.user?.name ?? 'Signed in'}</div>
+        <div className="ellipsis">{me.user?.email}</div>
+      </div>
+      <button className="icon-btn" onClick={onLogout} aria-label="Sign out" title="Sign out">
+        <LogOut size={15} />
+      </button>
     </div>
   );
 }

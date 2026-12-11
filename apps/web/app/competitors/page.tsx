@@ -402,7 +402,8 @@ function Finder({ onTracked }: { onTracked: () => void }) {
   useEffect(() => {
     api<{ data: { id: string; name: string; iosAppStoreId: string | null }[] }>('/apps').then((r) => {
       setApps(r.data);
-      const first = r.data.find((a) => a.iosAppStoreId) ?? r.data[0];
+      const cur = localStorage.getItem('orbitry:app');
+      const first = r.data.find((a) => a.id === cur) ?? r.data.find((a) => a.iosAppStoreId) ?? r.data[0];
       if (first) setAppId(first.id);
     });
   }, []);

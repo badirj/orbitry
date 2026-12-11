@@ -136,6 +136,17 @@ Limits come from the libraries themselves. They disclose commercial ads only whe
 
 Your own campaigns go one level deeper too: expand a campaign on the app page to see each ad's spend, installs, CPI and CTR. The best and worst CPIs are flagged. You can pause or resume a single ad (`ad.pause` / `ad.resume`, same guardrails as campaigns). Available for Meta Ads and the sandbox.
 
+## Getting started in the dashboard
+
+1. **Onboarding.** After the first sign-in, Orbitry opens a three-step setup:
+   - Find your app on the App Store. The name, icon and store id are filled in for you. Android-only and unreleased apps can be added by hand.
+   - Pick your data sources from a logo grid.
+   - Connect an AI agent.
+
+   "Just exploring" loads 60 days of sandbox data instead.
+2. **App switcher.** The switcher in the top-left picks the app you are working on. Home, App Store and Competitors follow it, and "All apps" shows everything together.
+3. **AI agents.** Pick Claude Code, Claude Desktop, Cursor or another MCP client, and choose read-only or read-and-propose access. You get a ready-to-paste command or config with a new key. The page watches for the agent's first handshake. It then lists each connected client: name and version, when it was last seen, how many tool calls it made and the last tool it used.
+
 ## App Store optimization (ASO)
 
 The **App Store** page tracks where you rank in App Store search.

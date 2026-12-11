@@ -3,26 +3,28 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Crosshair, House, Inbox, KeyRound, LayoutGrid, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Users, Zap, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 
-interface Cmd { id: string; group: string; label: string; hint?: string; run: () => void }
+interface Cmd { id: string; group: string; label: string; hint?: React.ReactNode; run: () => void }
 
-export const NAV: { href: string; label: string; icon: string; section: string }[] = [
-  { href: '/', label: 'Home', icon: '◉', section: 'Overview' },
-  { href: '/apps', label: 'Apps', icon: '▦', section: 'Overview' },
-  { href: '/calendar', label: 'Calendar', icon: '▤', section: 'Overview' },
-  { href: '/performance', label: 'Performance', icon: '▲', section: 'Overview' },
-  { href: '/content', label: 'Content', icon: '✦', section: 'Grow' },
-  { href: '/inbox', label: 'Inbox', icon: '✉', section: 'Grow' },
-  { href: '/competitors', label: 'Competitors', icon: '⌖', section: 'Grow' },
-  { href: '/aso', label: 'App Store', icon: '⌕', section: 'Grow' },
-  { href: '/reviews', label: 'Reviews', icon: '★', section: 'Grow' },
-  { href: '/approvals', label: 'Approvals', icon: '✓', section: 'Grow' },
-  { href: '/rules', label: 'Rules', icon: '⚡', section: 'Grow' },
-  { href: '/connectors', label: 'Connectors', icon: '⌁', section: 'Platform' },
-  { href: '/settings/api-keys', label: 'API keys & MCP', icon: '⌘', section: 'Platform' },
-  { href: '/settings/team', label: 'Team', icon: '☺', section: 'Platform' },
-  { href: '/settings/guardrails', label: 'Guardrails', icon: '⛨', section: 'Platform' },
+export const NAV: { href: string; label: string; icon: LucideIcon; section: string }[] = [
+  { href: '/', label: 'Home', icon: House, section: 'Overview' },
+  { href: '/apps', label: 'Apps', icon: LayoutGrid, section: 'Overview' },
+  { href: '/performance', label: 'Performance', icon: ChartNoAxesCombined, section: 'Overview' },
+  { href: '/calendar', label: 'Calendar', icon: CalendarDays, section: 'Overview' },
+  { href: '/content', label: 'Content', icon: Sparkles, section: 'Grow' },
+  { href: '/inbox', label: 'Inbox', icon: Inbox, section: 'Grow' },
+  { href: '/competitors', label: 'Competitors', icon: Crosshair, section: 'Grow' },
+  { href: '/aso', label: 'App Store', icon: Search, section: 'Grow' },
+  { href: '/reviews', label: 'Reviews', icon: Star, section: 'Grow' },
+  { href: '/approvals', label: 'Approvals', icon: CircleCheckBig, section: 'Grow' },
+  { href: '/rules', label: 'Rules', icon: Zap, section: 'Grow' },
+  { href: '/connectors', label: 'Connectors', icon: Plug, section: 'Platform' },
+  { href: '/agents', label: 'AI agents', icon: Bot, section: 'Platform' },
+  { href: '/settings/api-keys', label: 'API keys', icon: KeyRound, section: 'Platform' },
+  { href: '/settings/team', label: 'Team', icon: Users, section: 'Platform' },
+  { href: '/settings/guardrails', label: 'Guardrails', icon: ShieldCheck, section: 'Platform' },
 ];
 
 /** ⌘K / Ctrl+K: jump anywhere, open any app. */
@@ -47,12 +49,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   };
   const cmds = useMemo<Cmd[]>(
     () => [
-      ...NAV.map((n) => ({ id: n.href, group: 'Go to', label: n.label, hint: n.icon, run: go(n.href) })),
-      ...apps.map((a) => ({ id: a.id, group: 'Apps', label: a.name, hint: '▦', run: go(`/apps/${a.id}`) })),
-      { id: 'new-post', group: 'Create', label: 'New post', hint: '+', run: go('/content') },
+      ...NAV.map((n) => ({ id: n.href, group: 'Go to', label: n.label, hint: <n.icon size={15} />, run: go(n.href) })),
+      ...apps.map((a) => ({ id: a.id, group: 'Apps', label: a.name, hint: <LayoutGrid size={15} />, run: go(`/apps/${a.id}`) })),
+      { id: 'new-post', group: 'Create', label: 'New post', hint: <Plus size={15} />, run: go('/content') },
       { id: 'new-video', group: 'Create', label: 'Render a video', hint: '▶', run: go('/content#videos') },
       { id: 'new-rule', group: 'Create', label: 'Automation rule', hint: '⚡', run: go('/rules') },
-      { id: 'new-app', group: 'Create', label: 'Add an app', hint: '+', run: go('/apps') },
+      { id: 'new-app', group: 'Create', label: 'Add an app', hint: <Plus size={15} />, run: go('/welcome') },
     ],
     [apps],
   );
@@ -91,7 +93,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     {header}
                     <div className={`item ${i === sel ? 'on' : ''}`} onMouseEnter={() => setSel(i)} onClick={c.run}>
                       {i === sel && <motion.div layoutId="palette-hl" className="hl" transition={{ type: 'spring', stiffness: 600, damping: 40 }} />}
-                      <span style={{ width: 18, textAlign: 'center' }}>{c.hint}</span>
+                      <span style={{ width: 18, display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>{c.hint}</span>
                       <span>{c.label}</span>
                     </div>
                   </div>

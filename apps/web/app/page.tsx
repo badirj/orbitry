@@ -7,6 +7,8 @@ import { CountUp, Item, Sparkline, Stagger } from '@/components/motion';
 import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { useApps, useCurrentApp } from '@/lib/current-app';
+import { AppIcon } from '@/components/Logo';
 
 interface Kpi { total: number; previous: number; series: number[] }
 interface Home {
@@ -35,16 +37,18 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
   const [home, setHome] = useState<Home | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const load = () => api<Home>('/home').then(setHome);
+  const { appId, app } = useCurrentApp(useApps());
+  const load = () => api<Home>(`/home${appId ? `?appId=${appId}` : ''}`).then(setHome);
   useEffect(() => {
     load().catch((e) => toast('err', e.message));
-  }, []);
+  }, [appId]);
 
   async function tryDemo() {
     setBusy(true);
     try {
-      const app = await api<{ id: string }>('/apps', { method: 'POST', body: { name: 'Demo app' } });
-      const con = await api<{ id: string }>('/connections', { method: 'POST', body: { provider: 'sandbox', appId: app.id, name: 'Sandbox', credentials: {}, config: { seed: 'demo' } } });
+      // Sandbox data goes into the app you are looking at, or a new demo app.
+      const target = appId || (await api<{ id: string }>('/apps', { method: 'POST', body: { name: 'Demo app' } })).id;
+      const con = await api<{ id: string }>('/connections', { method: 'POST', body: { provider: 'sandbox', appId: target, name: 'Sandbox', credentials: {}, config: { seed: 'demo' } } });
       await api(`/connections/${con.id}/sync`, { method: 'POST' });
       toast('ok', 'Demo app ready with 60 days of sandbox data');
       await load();
@@ -82,7 +86,9 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
             {greeting()}
             {name && `, ${name}`}
           </motion.h1>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted row" style={{ margin: 0, gap: 8 }}>
+            {app ? <AppIcon src={app.iconUrl} name={app.name} size={18} /> : null}
+            <span>{app ? app.name : 'All apps'} ·</span>
             Last {home.period.days} days · {home.period.from} → {home.period.to}, compared with the {home.period.days} days before
           </p>
         </div>
@@ -103,16 +109,23 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
             Your growth cockpit is <span className="gradient-text">ready</span>
           </h2>
           <p className="muted" style={{ maxWidth: 520, margin: '0 auto 20px' }}>
-            Connect App Store, Play, RevenueCat and your ad networks to see revenue, spend and installs in one place, or look around with realistic sandbox data first.
+            {app ? `Connect ${app.name}'s stores, revenue and ad networks to see revenue, spend and installs here, or fill it with sandbox data to look around.` : 'Connect App Store, Play, RevenueCat and your ad networks to see revenue, spend and installs in one place, or look around with realistic sandbox data first.'}
           </p>
           {canWrite && (
             <div className="row" style={{ justifyContent: 'center' }}>
-              <button className="primary" onClick={tryDemo} disabled={busy}>
+              {app && (
+                <Link href={`/apps/${app.id}#connect`} className="button primary">
+                  Connect a source
+                </Link>
+              )}
+              <button className={app ? '' : 'primary'} onClick={tryDemo} disabled={busy}>
                 {busy ? 'Setting up…' : 'Try it with sandbox data'}
               </button>
-              <Link href="/apps">
-                <button>Add your app</button>
-              </Link>
+              {!app && (
+                <Link href="/welcome" className="button">
+                  Add your app
+                </Link>
+              )}
             </div>
           )}
         </motion.div>

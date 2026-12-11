@@ -5,6 +5,9 @@ import { CampaignAds } from '@/components/CampaignAds';
 import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
 import { AttributionPanel } from '@/components/AttributionPanel';
+import { AppIcon, BrandLogo } from '@/components/Logo';
+import { useApps, useCurrentApp } from '@/lib/current-app';
+import { motion } from 'motion/react';
 
 interface Overview {
   window: { from: string; to: string; days: number };
@@ -28,6 +31,7 @@ interface Connector {
   description: string;
   docsUrl: string | null;
   scope: 'app' | 'workspace';
+  category: string;
   supportsSync: boolean;
   credentialsSchema: JsonSchema;
   configSchema: JsonSchema;
@@ -65,7 +69,12 @@ export default function AppPage({ params }: { params: Promise<{ id: string }> })
 }
 
 function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
-  const [app, setApp] = useState<{ name: string } | null>(null);
+  const [app, setApp] = useState<{ name: string; iconUrl: string | null; iosBundleId: string | null; androidPackage: string | null; iosAppStoreId: string | null } | null>(null);
+  // Opening an app makes it the current one in the switcher.
+  const { setAppId, appId: current } = useCurrentApp(useApps());
+  useEffect(() => {
+    if (current !== id) setAppId(id);
+  }, [id]);
   const [days, setDays] = useState(7);
   const [ov, setOv] = useState<Overview | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -125,7 +134,15 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
     <>
       <div className="row">
         <div className="grow">
-          <h1>{app?.name ?? '…'}</h1>
+          <div className="row" style={{ gap: 14 }}>
+            {app && <AppIcon src={app.iconUrl} name={app.name} size={52} />}
+            <div>
+              <h1 style={{ margin: 0 }}>{app?.name ?? '…'}</h1>
+              <div className="muted" style={{ fontSize: 12.5 }}>
+                {[app?.iosBundleId, app?.androidPackage, app?.iosAppStoreId && `App Store #${app.iosAppStoreId}`].filter(Boolean).join(' · ') || 'No store ids yet'}
+              </div>
+            </div>
+          </div>
           {ov && <p className="muted">{ov.window.from} → {ov.window.to}, compared with the previous {days} days</p>}
         </div>
         <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -233,7 +250,11 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
         {connections.map((c) => (
           <div key={c.id} className="card">
             <div className="row">
-              <strong className="grow">{c.name}</strong>
+              <BrandLogo id={c.provider} size={34} />
+              <div className="grow" style={{ minWidth: 0 }}>
+                <strong>{c.name}</strong>
+                <div className="muted" style={{ fontSize: 12 }}>{connectors.find((x) => x.id === c.provider)?.name ?? c.provider}</div>
+              </div>
               <span className={`badge ${c.status}`}>{c.status}</span>
               <span className="muted">synced {fmt.date(c.lastSyncedAt)}</span>
               {canWrite && connectors.find((x) => x.id === c.provider)?.supportsSync && c.status !== 'paused' && (
@@ -284,8 +305,33 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
   const [provider, setProvider] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const connector = connectors.find((c) => c.id === (provider || connectors[0]?.id));
-  if (!connector) return null;
+  // ?connect=google-ads (from onboarding or the Connectors page) opens that form.
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get('connect');
+    if (want && connectors.some((c) => c.id === want)) {
+      setProvider(want);
+      setTimeout(() => document.getElementById('connect')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+    }
+  }, [connectors.length]);
+  const options = connectors.filter((c) => c.scope === 'app');
+  const connector = options.find((c) => c.id === provider);
+  const picker = (
+    <div className="logo-grid">
+      {options.map((c) => (
+        <motion.button type="button" key={c.id} className={`logo-tile ${c.id === provider ? 'on' : ''}`} onClick={() => setProvider(c.id === provider ? '' : c.id)} whileTap={{ scale: 0.97 }}>
+          <BrandLogo id={c.id} size={34} />
+          <span>{c.name}</span>
+        </motion.button>
+      ))}
+    </div>
+  );
+  if (!connector)
+    return (
+      <>
+        <h2 id="connect">Connect a source</h2>
+        {picker}
+      </>
+    );
   const fields = Object.entries(connector.credentialsSchema.properties ?? {});
   const required = new Set(connector.credentialsSchema.required ?? []);
   const configFields = Object.entries(connector.configSchema.properties ?? {});
@@ -324,16 +370,13 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
 
   return (
     <>
-      <h2>Connect a source</h2>
-      <form className="stack card" onSubmit={submit}>
-        <label>
-          Source
-          <select value={connector.id} onChange={(e) => setProvider(e.target.value)}>
-            {connectors.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </label>
+      <h2 id="connect">Connect a source</h2>
+      {picker}
+      <motion.form key={connector.id} className="stack card" onSubmit={submit} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ marginTop: 14 }}>
+        <div className="row" style={{ gap: 12 }}>
+          <BrandLogo id={connector.id} size={40} />
+          <strong style={{ fontSize: 15 }}>{connector.name}</strong>
+        </div>
         <p className="muted" style={{ margin: 0 }}>
           {connector.description}{' '}
           {connector.docsUrl && <a href={connector.docsUrl} target="_blank" rel="noreferrer">Docs</a>}
@@ -377,8 +420,8 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
           ),
         )}
         {error && <p className="error">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Checking…' : 'Connect'}</button>
-      </form>
+        <button className="primary" disabled={busy}>{busy ? 'Checking…' : `Connect ${connector.name}`}</button>
+      </motion.form>
     </>
   );
 }

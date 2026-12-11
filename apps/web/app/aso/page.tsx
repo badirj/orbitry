@@ -87,7 +87,8 @@ function Aso({ me }: { me: Me }) {
   useEffect(() => {
     api<{ data: App[] }>('/apps').then((r) => {
       setApps(r.data);
-      const first = r.data.find((a) => a.iosAppStoreId) ?? r.data[0];
+      const cur = localStorage.getItem('orbitry:app');
+      const first = r.data.find((a) => a.id === cur) ?? r.data.find((a) => a.iosAppStoreId) ?? r.data[0];
       if (first) setAppId(first.id);
     });
     loadStore();

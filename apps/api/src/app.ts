@@ -211,7 +211,25 @@ export function createApp(core: Core, opts: AppOptions = {}) {
         'WWW-Authenticate': 'Bearer realm="orbitry"',
       });
     }
-    return handleMcpRequest(core, actor, c.req.raw);
+    // Note who is calling (initialize) and which tools they use, for the Agents page.
+    let request = c.req.raw;
+    if (request.method === 'POST') {
+      const body = await request.text();
+      request = new Request(request.url, { method: 'POST', headers: request.headers, body });
+      try {
+        const msgs = ([] as { method?: string; params?: { name?: string; clientInfo?: { name?: string; version?: string } } }[]).concat(JSON.parse(body));
+        for (const m of msgs) {
+          if (m.method === 'initialize' && m.params?.clientInfo?.name) {
+            await core.apiKeys.recordMcp(actor.keyId, { client: [m.params.clientInfo.name, m.params.clientInfo.version].filter(Boolean).join(' ') });
+          } else if (m.method === 'tools/call' && m.params?.name) {
+            await core.apiKeys.recordMcp(actor.keyId, { tool: m.params.name });
+          }
+        }
+      } catch {
+        // Not JSON: the MCP transport answers with its own error.
+      }
+    }
+    return handleMcpRequest(core, actor, request);
   });
 
   // ---------- Authenticated API ----------
@@ -396,7 +414,7 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/apps/:id/installs', async (c) => c.json({ data: await core.attribution.installs(c.get('actor'), c.req.param('id')) }));
 
   // Home and calendar
-  api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'))));
+  api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'), 14, c.req.query('appId') || undefined)));
   api.get('/calendar', async (c) =>
     c.json(await core.calendar.view(c.get('actor'), { from: c.req.query('from') ?? '', to: c.req.query('to') ?? '', appId: c.req.query('appId') })),
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { BrandLogo } from '@/components/Logo';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
 
@@ -70,9 +71,12 @@ function Marketplace() {
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
               {items.map((c) => (
                 <div key={c.id} className="card stack">
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <strong>{c.name}</strong>
-                    <span className="badge">{c.source === 'builtin' ? 'Built-in' : 'Community'}</span>
+                  <div className="row" style={{ gap: 12 }}>
+                    <BrandLogo id={c.id} size={40} />
+                    <div className="grow" style={{ minWidth: 0 }}>
+                      <strong>{c.name}</strong>
+                      <div className="muted" style={{ fontSize: 11.5 }}>{c.source === 'builtin' ? 'Built-in' : 'Community'} · {c.scope === 'app' ? 'per app' : 'per workspace'}</div>
+                    </div>
                   </div>
                   <span className="muted">{c.description}</span>
                   <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
@@ -81,11 +85,10 @@ function Marketplace() {
                     ))}
                   </div>
                   <span className="muted" style={{ fontSize: 12 }}>
-                    {c.scope === 'app' ? 'Per app' : 'Per workspace'}
-                    {c.source !== 'builtin' && ` · ${c.source}${c.version ? `@${c.version}` : ''}${c.author ? ` by ${c.author}` : ''}`}
+                    {c.source !== 'builtin' && `${c.source}${c.version ? `@${c.version}` : ''}${c.author ? ` by ${c.author}` : ''}`}
                     {c.docsUrl && (
                       <>
-                        {' · '}
+                        {c.source !== 'builtin' ? ' · ' : ''}
                         <a href={c.docsUrl} target="_blank" rel="noreferrer">Setup docs</a>
                       </>
                     )}

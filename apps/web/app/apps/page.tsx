@@ -1,80 +1,103 @@
 'use client';
 
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { AppIcon, BrandLogo } from '@/components/Logo';
+import { Item, Stagger } from '@/components/motion';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
+import { useApps } from '@/lib/current-app';
 
-interface App {
-  id: string;
-  name: string;
-  iosBundleId: string | null;
-  androidPackage: string | null;
-}
+interface Connection { id: string; appId: string | null; provider: string; status: string; lastError: string | null }
+interface HomeApp { id: string; revenue: number; spend: number; installs: number }
+
+const compact = (n: number) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
 export default function AppsPage() {
   return <Shell>{(me) => <Apps canWrite={me.canWrite} />}</Shell>;
 }
 
 function Apps({ canWrite }: { canWrite: boolean }) {
-  const [apps, setApps] = useState<App[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = () => api<{ data: App[] }>('/apps').then((r) => setApps(r.data));
+  const apps = useApps();
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [stats, setStats] = useState<Record<string, HomeApp>>({});
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    api<{ data: Connection[] }>('/connections').then((r) => setConnections(r.data)).catch(() => {});
+    api<{ apps: HomeApp[] }>('/home').then((r) => setStats(Object.fromEntries(r.apps.map((a) => [a.id, a])))).catch(() => {});
   }, []);
-
-  async function create(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formEl = e.currentTarget;
-    const f = Object.fromEntries(new FormData(formEl)) as Record<string, string>;
-    try {
-      await api('/apps', {
-        method: 'POST',
-        body: { name: f.name, iosBundleId: f.iosBundleId || null, androidPackage: f.androidPackage || null },
-      });
-      formEl.reset();
-      setError(null);
-      await load();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
 
   return (
     <>
-      <h1>Apps</h1>
-      <p className="muted">Each app collects metrics from its connected sources.</p>
-      <div className="list" style={{ marginTop: 20 }}>
-        {apps?.length === 0 && <p className="muted">No apps yet. Add your first one below.</p>}
-        {apps?.map((a) => (
-          <Link key={a.id} href={`/apps/${a.id}`} className="card row" style={{ textDecoration: 'none' }}>
-            <strong className="grow">{a.name}</strong>
-            <span className="muted">{[a.iosBundleId, a.androidPackage].filter(Boolean).join(' · ')}</span>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div className="grow">
+          <h1>Apps</h1>
+          <p className="muted">Every app you grow, with its connected sources and the last 30 days.</p>
+        </div>
+        {canWrite && (
+          <Link href="/welcome" className="button primary">
+            <Plus size={15} /> Add app
           </Link>
-        ))}
+        )}
       </div>
-      {canWrite && (
-        <>
-          <h2>Add an app</h2>
-          <form className="stack card" onSubmit={create}>
-            <label>
-              Name
-              <input name="name" required />
-            </label>
-            <label>
-              iOS bundle id
-              <input name="iosBundleId" placeholder="com.example.app" />
-            </label>
-            <label>
-              Android package
-              <input name="androidPackage" placeholder="com.example.app" />
-            </label>
-            <button className="primary">Add app</button>
-          </form>
-        </>
-      )}
-      {error && <p className="error">{error}</p>}
+      <Stagger className="apps-grid" style={{ marginTop: 20 }}>
+        {apps?.map((a) => {
+          const cons = connections.filter((c) => c.appId === a.id);
+          const providers = [...new Set(cons.map((c) => c.provider))];
+          const broken = cons.filter((c) => c.lastError).length;
+          const s = stats[a.id];
+          return (
+            <Item key={a.id}>
+              <Link href={`/apps/${a.id}`} className="card app-card">
+                <div className="row" style={{ gap: 12 }}>
+                  <AppIcon src={a.iconUrl} name={a.name} size={46} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="ellipsis" style={{ fontWeight: 650, fontSize: 15 }}>{a.name}</div>
+                    <div className="muted ellipsis" style={{ fontSize: 12 }}>
+                      {[a.iosAppStoreId && 'iOS', (a.androidPackage || null) && 'Android'].filter(Boolean).join(' · ') || a.iosBundleId || 'No store linked'}
+                    </div>
+                  </div>
+                </div>
+                <div className="nums">
+                  <span>
+                    <b>${compact(s?.revenue ?? 0)}</b>
+                    <small>Revenue</small>
+                  </span>
+                  <span>
+                    <b>${compact(s?.spend ?? 0)}</b>
+                    <small>Ad spend</small>
+                  </span>
+                  <span>
+                    <b>{compact(s?.installs ?? 0)}</b>
+                    <small>Installs</small>
+                  </span>
+                </div>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  {providers.length ? (
+                    <span className="logo-stack">
+                      {providers.slice(0, 6).map((p) => (
+                        <BrandLogo key={p} id={p} size={24} />
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="muted" style={{ fontSize: 12 }}>No sources yet</span>
+                  )}
+                  <span className={`badge ${broken ? 'error' : providers.length ? 'active' : ''}`}>
+                    {broken ? `${broken} need attention` : `${cons.length} connected`}
+                  </span>
+                </div>
+              </Link>
+            </Item>
+          );
+        })}
+        {canWrite && apps && (
+          <Item>
+            <Link href="/welcome" className="card app-card add">
+              <Plus size={22} /> Add an app
+            </Link>
+          </Item>
+        )}
+      </Stagger>
     </>
   );
 }

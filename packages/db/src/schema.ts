@@ -225,6 +225,12 @@ export const apiKeys = pgTable(
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    /** Name and version the MCP client sent in its last initialize, e.g. "claude-ai 0.1.0". */
+    mcpClient: text('mcp_client'),
+    mcpLastAt: timestamp('mcp_last_at', { withTimezone: true }),
+    /** MCP tool calls made with this key. */
+    mcpCalls: integer('mcp_calls').notNull().default(0),
+    lastTool: text('last_tool'),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdAt: createdAt(),
   },

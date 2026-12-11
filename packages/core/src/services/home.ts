@@ -14,7 +14,8 @@ export function homeService(ctx: CoreContext) {
   const engagement = engagementService(ctx);
 
   return {
-    async summary(actor: Actor, days = 14) {
+    /** appId narrows the KPIs to one app (the switcher); the per-app list stays complete. */
+    async summary(actor: Actor, days = 14, appId?: string) {
       requireScope(actor, 'apps:read');
       const to = addDays(today(), -1); // yesterday: today is never complete
       const from = addDays(to, -(days - 1));
@@ -26,10 +27,11 @@ export function homeService(ctx: CoreContext) {
 
       let kpis: Record<string, { total: number; previous: number; series: number[] }> = {};
       let byApp: { appId: string; revenue: number; spend: number; installs: number }[] = [];
+      const scope = appId && apps.some((a) => a.id === appId) ? { appIds: [appId] } : {};
       if (hasScope(actor, 'metrics:read') && apps.length) {
         const [cur, prev, perApp] = await Promise.all([
-          metrics.query(actor, { metrics: [...SERIES], from, to, groupBy: ['date'] }),
-          metrics.query(actor, { metrics: [...SERIES], from: prevFrom, to: prevTo }),
+          metrics.query(actor, { metrics: [...SERIES], from, to, groupBy: ['date'], ...scope }),
+          metrics.query(actor, { metrics: [...SERIES], from: prevFrom, to: prevTo, ...scope }),
           metrics.query(actor, { metrics: ['revenue', 'spend', 'installs'], from, to, groupBy: ['app'] }),
         ]);
         const dates = Array.from({ length: days }, (_, i) => addDays(from, i));
