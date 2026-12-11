@@ -6,16 +6,16 @@ import { api } from '@/lib/api';
 
 type Guardrails = Record<string, number | boolean>;
 
-const FIELDS: { key: string; label: string; kind: 'number' | 'bool' }[] = [
-  { key: 'maxDailyBudgetUsd', label: 'Max daily budget per campaign (USD), hard cap', kind: 'number' },
-  { key: 'maxIncreasePct', label: 'Max budget increase per change (%), hard cap', kind: 'number' },
-  { key: 'requireApprovalForAgents', label: 'Agents need approval to add spend', kind: 'bool' },
-  { key: 'agentAutoApproveIncreaseUsd', label: 'Agents may raise budgets by up to this many USD without approval', kind: 'number' },
-  { key: 'requireApprovalForRules', label: 'Rules need approval to add spend', kind: 'bool' },
-  { key: 'requireApprovalForUsers', label: 'Teammates need approval too', kind: 'bool' },
-  { key: 'autoApprovePause', label: 'Pausing runs right away', kind: 'bool' },
-  { key: 'requireApprovalForPublishing', label: 'Agent posts and review replies need approval', kind: 'bool' },
-  { key: 'pendingTtlHours', label: 'Pending requests expire after (hours)', kind: 'number' },
+const FIELDS: { key: string; label: string; kind: 'number' | 'bool'; group: 'Spend' | 'Approvals' | 'Publishing'; unit?: string }[] = [
+  { key: 'maxDailyBudgetUsd', label: 'Max daily budget per campaign, hard cap', kind: 'number', group: 'Spend', unit: 'USD' },
+  { key: 'maxIncreasePct', label: 'Max budget increase per change, hard cap', kind: 'number', group: 'Spend', unit: '%' },
+  { key: 'requireApprovalForAgents', label: 'Agents need approval to add spend', kind: 'bool', group: 'Approvals' },
+  { key: 'agentAutoApproveIncreaseUsd', label: 'Agents may raise budgets by up to this much without approval', kind: 'number', group: 'Spend', unit: 'USD' },
+  { key: 'requireApprovalForRules', label: 'Rules need approval to add spend', kind: 'bool', group: 'Approvals' },
+  { key: 'requireApprovalForUsers', label: 'Teammates need approval too', kind: 'bool', group: 'Approvals' },
+  { key: 'autoApprovePause', label: 'Pausing runs right away', kind: 'bool', group: 'Approvals' },
+  { key: 'requireApprovalForPublishing', label: 'Agent posts and review replies need approval', kind: 'bool', group: 'Publishing' },
+  { key: 'pendingTtlHours', label: 'Pending requests expire after', kind: 'number', group: 'Approvals', unit: 'hours' },
 ];
 
 export default function GuardrailsPage() {
@@ -50,8 +50,8 @@ function Settings({ canWrite }: { canWrite: boolean }) {
       <h1>Guardrails</h1>
       <p className="muted">Every write from the dashboard, agents (MCP/API) and rules passes through these.</p>
       <form
-        className="stack card"
-        style={{ marginTop: 16 }}
+        className="stack"
+        style={{ marginTop: 16, maxWidth: 720, gap: 18 }}
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
@@ -60,19 +60,27 @@ function Settings({ canWrite }: { canWrite: boolean }) {
           });
         }}
       >
-        {FIELDS.map((f) =>
-          f.kind === 'bool' ? (
-            <label key={f.key} className="row" style={{ gap: 8 }}>
-              <input type="checkbox" name={f.key} defaultChecked={Boolean(g[f.key])} disabled={!canWrite} /> {f.label}
-            </label>
-          ) : (
-            <label key={f.key}>
-              {f.label}
-              <input name={f.key} type="number" step="any" defaultValue={Number(g[f.key])} disabled={!canWrite} />
-            </label>
-          ),
-        )}
-        {canWrite && <button className="primary">Save guardrails</button>}
+        {(['Spend', 'Approvals', 'Publishing'] as const).map((group) => (
+          <div key={group}>
+            <div className="field-label" style={{ margin: '4px 0 6px' }}>{group}</div>
+            <div className="rows">
+              {FIELDS.filter((f) => f.group === group).map((f) => (
+                <label key={f.key} className="r setting">
+                  <span className="grow" style={{ color: 'var(--text)', fontSize: 13.5 }}>{f.label}</span>
+                  {f.kind === 'bool' ? (
+                    <input className="switch" type="checkbox" name={f.key} defaultChecked={Boolean(g[f.key])} disabled={!canWrite} />
+                  ) : (
+                    <span className="unit-input">
+                      <input name={f.key} type="number" step="any" defaultValue={Number(g[f.key])} disabled={!canWrite} />
+                      {f.unit && <span>{f.unit}</span>}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+        {canWrite && <button className="primary" style={{ alignSelf: 'flex-start' }}>Save guardrails</button>}
       </form>
 
       <h2>Notifications</h2>

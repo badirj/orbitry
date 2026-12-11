@@ -1,5 +1,6 @@
 'use client';
 
+import { Eye, Trash2, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
@@ -77,20 +78,32 @@ function Rules({ canWrite }: { canWrite: boolean }) {
         {rules.map((r) => (
           <div key={r.id} className="card">
             <div className="row">
-              <div className="grow">
-                <strong>{r.name}</strong>{' '}
-                <span className="muted">
-                  if {r.condition.metric} {OPS[r.condition.op]} {r.condition.value} over {r.condition.windowDays}d (min ${r.condition.minSpendUsd} spend) →{' '}
-                  {r.action.type === 'change_budget' ? `budget ${r.action.pct! > 0 ? '+' : ''}${r.action.pct}%` : r.action.type}, cooldown {r.cooldownHours}h
-                </span>
+              <span className="crumb-icon" style={{ width: 34, height: 34, borderRadius: 10, opacity: r.enabled ? 1 : 0.4 }}><Zap size={16} /></span>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <strong>{r.name}</strong>
+                <div className="rule-line">
+                  <span className="tok kw">If</span>
+                  <span className="tok">{r.condition.metric} {OPS[r.condition.op]} {r.condition.value}</span>
+                  <span className="tok kw">over</span>
+                  <span className="tok">{r.condition.windowDays} days</span>
+                  <span className="tok kw">with</span>
+                  <span className="tok">≥ ${r.condition.minSpendUsd} spend</span>
+                  <span className="tok kw">then</span>
+                  <span className="tok act">{r.action.type === 'change_budget' ? `budget ${r.action.pct! > 0 ? '+' : ''}${r.action.pct}%` : r.action.type}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>· cooldown {r.cooldownHours}h</span>
+                </div>
               </div>
-              <button onClick={() => run(async () => setPreview({ ...preview, [r.id]: await api<Preview>(`/rules/${r.id}/preview`) }))}>Preview</button>
+              <button className="icon-btn" title="Preview" aria-label="Preview" onClick={() => run(async () => setPreview({ ...preview, [r.id]: await api<Preview>(`/rules/${r.id}/preview`) }))}><Eye size={15} /></button>
               {canWrite && (
-                <button onClick={() => run(() => api(`/rules/${r.id}`, { method: 'PATCH', body: { enabled: !r.enabled } }))}>
-                  {r.enabled ? 'Disable' : 'Enable'}
-                </button>
+                <input
+                  className="switch"
+                  type="checkbox"
+                  aria-label={r.enabled ? 'Disable rule' : 'Enable rule'}
+                  checked={r.enabled}
+                  onChange={() => run(() => api(`/rules/${r.id}`, { method: 'PATCH', body: { enabled: !r.enabled } }))}
+                />
               )}
-              {canWrite && <button onClick={() => confirm(`Delete "${r.name}"?`) && run(() => api(`/rules/${r.id}`, { method: 'DELETE' }))}>Delete</button>}
+              {canWrite && <button className="icon-btn" title="Delete" aria-label="Delete rule" onClick={() => confirm(`Delete "${r.name}"?`) && run(() => api(`/rules/${r.id}`, { method: 'DELETE' }))}><Trash2 size={15} /></button>}
             </div>
             {preview[r.id] && (
               <p className="muted">
@@ -102,23 +115,31 @@ function Rules({ canWrite }: { canWrite: boolean }) {
             )}
           </div>
         ))}
-        {!rules.length && <p className="muted">No rules yet.</p>}
+        {!rules.length && (
+          <div className="empty">
+            <span className="empty-icon"><Zap size={20} /></span>
+            <b>No rules yet</b>
+            <p>Pause expensive campaigns or scale winners automatically. Budget increases still wait in Approvals.</p>
+          </div>
+        )}
       </div>
 
       {canWrite && (
         <>
           <h2>New rule</h2>
-          <form className="stack card" onSubmit={create}>
+          <form className="stack card" onSubmit={create} style={{ maxWidth: 'none' }}>
             <label>Name<input name="name" required placeholder="Pause expensive campaigns" /></label>
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="tok kw" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>If</span>
               <label>Metric<select name="metric" defaultValue="cpi">{['cpi', 'spend', 'ad_installs', 'ctr', 'cpm', 'clicks', 'impressions'].map((m) => <option key={m}>{m}</option>)}</select></label>
               <label>Is<select name="op" defaultValue="gt">{Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label>Value<input name="value" type="number" step="any" required /></label>
               <label>Window (days)<input name="windowDays" type="number" min={1} max={30} defaultValue={3} /></label>
               <label>Min spend ($)<input name="minSpendUsd" type="number" min={0} defaultValue={20} /></label>
             </div>
-            <div className="row" style={{ gap: 8 }}>
-              <label>Then<select name="action" defaultValue="pause"><option value="pause">pause</option><option value="change_budget">change budget</option><option value="notify">notify only</option></select></label>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="tok kw" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>Then</span>
+              <label>Action<select name="action" defaultValue="pause"><option value="pause">pause</option><option value="change_budget">change budget</option><option value="notify">notify only</option></select></label>
               <label>Budget change (%)<input name="pct" type="number" min={-90} max={100} defaultValue={-20} /></label>
               <label>Cooldown (hours)<input name="cooldownHours" type="number" min={1} defaultValue={24} /></label>
             </div>

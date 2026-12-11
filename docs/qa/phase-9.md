@@ -33,3 +33,35 @@ Goal: Orbitry should feel finished on first use. That means onboarding, an app s
 ## Not verified
 
 - Claude Desktop through `mcp-remote` against a real Claude Desktop install. The initialize payload was simulated with the client name Claude Code sends.
+
+## Redesign of the remaining pages
+
+- **Every page:** an icon-and-section label above the title, taken from the navigation.
+- **Empty states:** one shared empty-state design.
+- **Sign-in:** split layout. The form sits on the left; on the right, connector logos orbit the Orbitry mark.
+- **Content:**
+  - Channel picker with logos.
+  - Live phone preview of the caption.
+  - One-button upload.
+  - Posts show a logo for each platform.
+- **Approvals:**
+  - Segmented status tabs.
+  - An icon for who asked: agent, rule or teammate.
+  - Each change shown as from → to.
+- **Reviews:**
+  - Average rating with a bar chart of ratings.
+  - Store logo on each review.
+  - Highlighted replies.
+- **Rules:**
+  - Each rule reads as "If … over … then …" tokens.
+  - An on/off switch.
+  - Icon buttons for actions.
+- **Guardrails:** settings grouped by Spend, Approvals and Publishing, with switches and inputs that show their unit.
+- **Team:** rows with avatars, and a one-line invite form.
+- **API keys:** scopes chosen as chips, grouped into read, write and run.
+- **App page:** campaigns show their network's logo.
+
+Checked in the browser on desktop. Fixed during QA:
+- A hydration mismatch in the sign-in orbit (rounding).
+- The guardrail inputs did not align to the right.
+- The scope chips stretched to fill the row.

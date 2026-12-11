@@ -72,6 +72,8 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
 
   const isActive = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
   const workspace = me?.workspaces?.find((w) => w.id === me.workspaceId);
+  // The deepest nav entry that matches, for the small section label above each page title.
+  const page = [...NAV].sort((a, b) => b.href.length - a.href.length).find((n) => isActive(n.href));
   const nav = (pill: string) => {
     let section = '';
     return NAV.map((n) => {
@@ -121,6 +123,12 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
           </div>
           <main>
             <motion.div key={path} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+              {page && (
+                <div className="crumb">
+                  <span className="crumb-icon"><page.icon size={13} strokeWidth={2.2} /></span>
+                  {page.section}
+                </div>
+              )}
               {me && !needsOnboarding ? children(me) : <Skeleton />}
             </motion.div>
           </main>

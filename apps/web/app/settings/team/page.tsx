@@ -47,11 +47,13 @@ function Team({ canWrite }: { canWrite: boolean }) {
     <>
       <h1>Team</h1>
       <p className="muted">Owners and admins can change everything; members can read.</p>
-      <div className="list" style={{ marginTop: 16 }}>
+      <div className="rows" style={{ marginTop: 16 }}>
         {data?.members.map((m) => (
-          <div key={m.userId} className="card row">
-            <div className="grow">
-              <strong>{m.name ?? m.email}</strong> <span className="muted">{m.email}</span>
+          <div key={m.userId} className="r">
+            <span className="avatar" style={{ width: 34, height: 34 }}>{(m.name ?? m.email).slice(0, 1).toUpperCase()}</span>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{m.name ?? m.email.split('@')[0]}</div>
+              <div className="muted ellipsis" style={{ fontSize: 12.5 }}>{m.email}</div>
             </div>
             {canWrite && m.role !== 'owner' ? (
               <select
@@ -72,10 +74,13 @@ function Team({ canWrite }: { canWrite: boolean }) {
           </div>
         ))}
         {data?.invites.map((i) => (
-          <div key={i.id} className="card row">
-            <div className="grow">
-              {i.email} <span className="muted">· invited as {i.role}, expires {fmt.date(i.expiresAt)}</span>
+          <div key={i.id} className="r">
+            <span className="avatar" style={{ width: 34, height: 34, background: 'rgba(255,255,255,0.08)', color: 'var(--muted)' }}>@</span>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{i.email}</div>
+              <div className="muted" style={{ fontSize: 12.5 }}>Invited as {i.role} · expires {fmt.date(i.expiresAt)}</div>
             </div>
+            <span className="badge pending">invited</span>
             {canWrite && <button onClick={() => run(() => api(`/invites/${i.id}`, { method: 'DELETE' }))}>Revoke</button>}
           </div>
         ))}
@@ -92,16 +97,16 @@ function Team({ canWrite }: { canWrite: boolean }) {
       {canWrite && (
         <>
           <h2>Invite someone</h2>
-          <form className="stack card" onSubmit={invite}>
-            <label>
+          <form className="card row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={invite}>
+            <label className="grow" style={{ minWidth: 220 }}>
               Email
-              <input name="email" type="email" required />
+              <input name="email" type="email" required placeholder="teammate@studio.com" />
             </label>
             <label>
               Role
               <select name="role" defaultValue="member">
-                <option value="member">member (read only)</option>
-                <option value="admin">admin</option>
+                <option value="member">Member (read only)</option>
+                <option value="admin">Admin</option>
               </select>
             </label>
             <button className="primary">Create invite link</button>

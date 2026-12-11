@@ -203,7 +203,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                       <button className="ghost expand" aria-label={`Ads in ${c.name}`} aria-expanded={openAds === c.id} onClick={() => setOpenAds(openAds === c.id ? null : c.id)}>
                         <span className={`caret-r ${openAds === c.id ? 'open' : ''}`}>▸</span>
                       </button>
-                      {c.name} <span className="muted">· {c.provider}</span>
+                      <span style={{ display: "inline-flex", verticalAlign: "middle", marginRight: 8 }}><BrandLogo id={c.provider} size={20} /></span>{c.name}
                     </td>
                     <td>
                       <span className={`badge ${c.status === 'active' ? 'active' : ''}`}>{c.status}</span>

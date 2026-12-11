@@ -70,8 +70,8 @@ function Keys({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <h1>API keys &amp; MCP</h1>
-      <p className="muted">Give agents (Claude, Cursor, n8n…) scoped access. Keys are shown once; only a hash is stored.</p>
+      <h1>API keys</h1>
+      <p className="muted">Scoped keys for the REST API, n8n and MCP clients. Keys are shown once; only a hash is stored. To connect Claude or Cursor step by step, use AI agents.</p>
 
       {created && (
         <div className="card" style={{ marginTop: 16 }}>
@@ -91,13 +91,15 @@ function Keys({ canWrite }: { canWrite: boolean }) {
       </p>
 
       <h2>Active keys</h2>
-      <div className="list">
-        {keys.length === 0 && <p className="muted">No keys yet.</p>}
+      {keys.length === 0 && <p className="muted">No keys yet.</p>}
+      <div className={keys.length ? 'rows' : ''}>
         {keys.map((k) => (
-          <div key={k.id} className="card row">
-            <div className="grow">
+          <div key={k.id} className="r">
+            <div className="grow" style={{ minWidth: 0 }}>
               <strong>{k.name}</strong> <code className="muted">{k.prefix}…</code>
-              <div className="muted">{k.scopes.join(', ')}</div>
+              <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
+                {k.scopes.map((s) => <span key={s} className={`badge ${s.endsWith(':write') ? 'pending' : ''}`}>{s}</span>)}
+              </div>
             </div>
             <span className="muted">last used {fmt.date(k.lastUsedAt)}</span>
             {canWrite && <button onClick={() => revoke(k.id)}>Revoke</button>}
@@ -113,13 +115,23 @@ function Keys({ canWrite }: { canWrite: boolean }) {
               Name
               <input name="name" required placeholder="Claude growth agent" />
             </label>
-            <div className="checks">
-              {SCOPES.map((s) => (
-                <label key={s}>
-                  <input type="checkbox" name="scopes" value={s} defaultChecked={DEFAULT_SCOPES.has(s)} /> {s}
-                </label>
-              ))}
-            </div>
+            {(['read', 'write', 'run'] as const).map((kind) => {
+              const list = SCOPES.filter((s) => (kind === 'run' ? !s.includes(':read') && !s.includes(':write') : s.endsWith(`:${kind}`)));
+              if (!list.length) return null;
+              return (
+                <div key={kind}>
+                  <div className="field-label" style={{ marginBottom: 6 }}>{kind === 'read' ? 'Read' : kind === 'write' ? 'Write (goes through guardrails)' : 'Run'}</div>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                    {list.map((s) => (
+                      <label key={s} className="scope-chip">
+                        <input type="checkbox" name="scopes" value={s} defaultChecked={DEFAULT_SCOPES.has(s)} />
+                        <span>{s.split(':')[0]}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
             <button className="primary">Create key</button>
           </form>
         </>
