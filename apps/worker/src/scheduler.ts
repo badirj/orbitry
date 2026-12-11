@@ -25,6 +25,8 @@ export function startScheduler(core: Core, opts: SchedulerOptions) {
       if (engagement.insights || engagement.newComments) core.ctx.logger.info('engagement refreshed', engagement);
       const scans = await core.competitors.scanDue();
       if (scans.some((s) => s.added || s.errors.length)) core.ctx.logger.info('competitor ads scanned', { scans });
+      const insights = await core.insights.runDue();
+      if (insights.added || insights.reports) core.ctx.logger.info('insights', insights);
       const aso = await core.aso.runDue();
       if (aso.keywords || aso.events) core.ctx.logger.info('aso checked', aso);
       const expired = await core.actions.expirePending();

@@ -524,6 +524,16 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/aso/events', async (c) =>
     c.json(await core.aso.events(c.get('actor'), { limit: c.req.query('limit') ? Number(c.req.query('limit')) : undefined, iosAppStoreId: c.req.query('iosAppStoreId') })),
   );
+  api.get('/insights', async (c) =>
+    c.json(await core.insights.list(c.get('actor'), { status: c.req.query('status') as never, appId: c.req.query('appId'), limit: c.req.query('limit') as never })),
+  );
+  api.post('/insights/run', async (c) => c.json(await core.insights.runNow(c.get('actor'))));
+  api.post('/insights/seen', async (c) => (await core.insights.markSeen(c.get('actor')), c.body(null, 204)));
+  api.patch('/insights/:id', async (c) => c.json(await core.insights.setStatus(c.get('actor'), c.req.param('id'), ((await c.req.json()) as { status?: unknown }).status)));
+  api.get('/reports', async (c) => c.json({ data: await core.insights.reports(c.get('actor')) }));
+  api.post('/reports', async (c) => c.json(await core.insights.generate(c.get('actor'), await c.req.json().catch(() => ({}))), 201));
+  api.get('/reports/:id', async (c) => c.json(await core.insights.report(c.get('actor'), c.req.param('id'))));
+  api.post('/reports/:id/narrative', async (c) => c.json(await core.insights.narrate(c.get('actor'), c.req.param('id'), await c.req.json().catch(() => ({})))));
   api.post('/ai/keywords', async (c) => c.json(await core.assistant.keywordIdeas(c.get('actor'), await c.req.json())));
   api.post('/ai/competitor-brief', async (c) => c.json(await core.assistant.competitorBrief(c.get('actor'), await c.req.json())));
 

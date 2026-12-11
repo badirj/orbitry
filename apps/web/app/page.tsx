@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useApps, useCurrentApp } from '@/lib/current-app';
 import { AppIcon } from '@/components/Logo';
+import { InsightIcon, type InsightLite } from '@/components/InsightIcon';
 
 interface Kpi { total: number; previous: number; series: number[] }
 interface Home {
@@ -38,7 +39,11 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const { appId, app } = useCurrentApp(useApps());
-  const load = () => api<Home>(`/home${appId ? `?appId=${appId}` : ''}`).then(setHome);
+  const [noticed, setNoticed] = useState<InsightLite[]>([]);
+  const load = () => {
+    api<{ data: InsightLite[] }>(`/insights?status=open&limit=3${appId ? `&appId=${appId}` : ''}`).then((r) => setNoticed(r.data)).catch(() => {});
+    return api<Home>(`/home${appId ? `?appId=${appId}` : ''}`).then(setHome);
+  };
   useEffect(() => {
     load().catch((e) => toast('err', e.message));
   }, [appId]);
@@ -151,6 +156,28 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
             );
           })}
         </Stagger>
+      )}
+
+      {noticed.length > 0 && (
+        <>
+          <div className="section-head">
+            <h2>Orbitry noticed</h2>
+            <Link href="/insights" className="link-arrow">All insights →</Link>
+          </div>
+          <Stagger className="home-insights">
+            {noticed.map((i) => (
+              <Item key={i.id}>
+                <Link href="/insights" className="home-insight">
+                  <InsightIcon i={i} size={15} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="ellipsis" style={{ fontWeight: 600 }}>{i.title}</div>
+                    <div className="muted ellipsis" style={{ fontSize: 12.5 }}>{i.body}</div>
+                  </div>
+                </Link>
+              </Item>
+            ))}
+          </Stagger>
+        </>
       )}
 
       <div className="grid-2" style={{ marginTop: 14 }}>

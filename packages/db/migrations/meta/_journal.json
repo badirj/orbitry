@@ -99,6 +99,13 @@
       "when": 1797014570600,
       "tag": "0013_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797018104480,
+      "tag": "0014_insights",
+      "breakpoints": true
     }
   ]
 }

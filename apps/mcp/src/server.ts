@@ -610,6 +610,26 @@ export function createMcpServer(core: Core, actor: Actor): McpServer {
       },
       run(async (a) => core.aso.events(actor, a)),
     );
+    server.registerTool(
+      'get_insights',
+      {
+        title: 'Things Orbitry noticed',
+        description: 'Anomalies (a metric far from its 4-week normal), creative fatigue (click-through rate falling on a spending campaign) and stale data sources, newest first. Check this before explaining numbers: stale sources mean incomplete data.',
+        inputSchema: { status: z.enum(['new', 'seen', 'dismissed', 'open']).optional(), appId: z.string().optional(), limit: z.number().int().min(1).max(200).optional() },
+        annotations: readOnly,
+      },
+      run(async (a) => core.insights.list(actor, a)),
+    );
+    server.registerTool(
+      'get_weekly_report',
+      {
+        title: 'Weekly growth report',
+        description: 'The growth report for the last complete week (Monday to Sunday): totals against the week before, ROAS, per-app numbers, top campaigns, reviews, posts and insights. week "this" gives week to date.',
+        inputSchema: { week: z.enum(['last', 'this']).optional() },
+        annotations: readOnly,
+      },
+      run(async (a) => core.insights.generate(actor, a)),
+    );
     if (core.ctx.ai) {
       server.registerTool(
         'suggest_keywords',

@@ -15,6 +15,7 @@ import { engagementService } from './services/engagement';
 import { assistantService } from './services/assistant';
 import { competitorsService } from './services/competitors';
 import { asoService } from './services/aso';
+import { insightsService } from './services/insights';
 import type { AiProvider } from './ai';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
@@ -43,6 +44,7 @@ export { aiFromEnv, anthropicProvider, DEFAULT_AI_MODEL, type AiProvider, type A
 export { sumMetrics } from './services/engagement';
 export { advertiserMatches, mapItunes, WINNER_DAYS } from './services/competitors';
 export { difficultyOf, diffListing } from './services/aso';
+export { anomaly, weekStart } from './services/insights';
 export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
@@ -110,6 +112,7 @@ export function createCore(opts: CoreOptions) {
     assistant: assistantService(ctx),
     competitors: competitorsService(ctx),
     aso: asoService(ctx),
+    insights: insightsService(ctx),
   };
 }
 

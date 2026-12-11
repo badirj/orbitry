@@ -294,6 +294,16 @@ Community connectors run with the server's permissions, so review a package befo
 
 Start one with `npm run connector:new -- <id> "<Name>"`. The guide is [docs/connectors.md](docs/connectors.md).
 
+## Insights and weekly reports
+
+Every hour Orbitry checks each app on its own:
+
+- **Anomalies**: a metric far from its 4-week normal.
+- **Creative fatigue**: click-through rate falling on a campaign that is still spending.
+- **Stale data**: a source that stopped syncing.
+
+Findings show on the Insights page and on Home, and the warnings go to your Slack webhook. Every Monday it writes last week's growth report and posts it to Slack; an AI summary is optional. Agents can read both with the `get_insights` and `get_weekly_report` MCP tools.
+
 ## Agent playbooks
 
 [`playbooks/`](playbooks/README.md) holds ready-made agent workflows written as standard `SKILL.md` skills:

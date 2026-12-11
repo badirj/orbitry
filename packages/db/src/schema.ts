@@ -752,3 +752,46 @@ export const storeEvents = pgTable(
   },
   (t) => [index('store_events_workspace_idx').on(t.workspaceId, t.at)],
 );
+
+/**
+ * Things Orbitry noticed on its own: metric anomalies, creative fatigue, stale sources.
+ * dedupeKey makes detection idempotent (one insight per app, metric and day).
+ */
+export const insights = pgTable(
+  'insights',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(), // anomaly | fatigue | stale
+    severity: text('severity').notNull(), // good | info | warn | bad
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    metric: text('metric'),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    dedupeKey: text('dedupe_key').notNull(),
+    status: text('status').notNull().default('new'), // new | seen | dismissed
+    detectedAt: timestamp('detected_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('insights_dedupe_idx').on(t.workspaceId, t.dedupeKey), index('insights_workspace_idx').on(t.workspaceId, t.detectedAt)],
+);
+
+/** Weekly growth reports, one per workspace and week (Monday start). */
+export const reports = pgTable(
+  'reports',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    periodFrom: text('period_from').notNull(),
+    periodTo: text('period_to').notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    narrative: jsonb('narrative').$type<Record<string, unknown> | null>(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('reports_period_idx').on(t.workspaceId, t.periodFrom)],
+);

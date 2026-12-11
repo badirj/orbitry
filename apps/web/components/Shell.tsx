@@ -22,11 +22,13 @@ export interface Me {
 let cachedMe: Me | null = null;
 let cachedPending = 0;
 let cachedInbox = 0;
+let cachedInsights = 0;
 
 export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(cachedMe);
   const [pending, setPending] = useState(cachedPending);
   const [inbox, setInbox] = useState(cachedInbox);
+  const [insights, setInsights] = useState(cachedInsights);
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const path = usePathname();
@@ -43,11 +45,13 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
     api<Me>('/me').then((m) => setMe((cachedMe = m))).catch(() => {});
     api<{ data: unknown[] }>('/actions?status=pending').then((r) => setPending((cachedPending = r.data.length))).catch(() => {});
     api<{ open: number }>('/comments?limit=1').then((r) => setInbox((cachedInbox = r.open))).catch(() => {});
+    api<{ unread: number }>('/insights?limit=1').then((r) => setInsights((cachedInsights = r.unread))).catch(() => {});
   }, [path]);
   // Pages announce handled items so the sidebar counts stay true without a reload.
   useEffect(() => {
     const onCounts = (e: Event) => {
-      const d = (e as CustomEvent<{ inbox?: number; pending?: number }>).detail ?? {};
+      const d = (e as CustomEvent<{ inbox?: number; pending?: number; insights?: number }>).detail ?? {};
+      if (d.insights !== undefined) setInsights((cachedInsights = d.insights));
       if (d.inbox !== undefined) setInbox((cachedInbox = d.inbox));
       if (d.pending !== undefined) setPending((cachedPending = d.pending));
     };
@@ -87,11 +91,14 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
                   {active && <motion.span layoutId={pill} className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <span className="icon"><n.icon size={16} strokeWidth={1.9} /></span>
                   {n.label}
-                  {((n.href === '/approvals' && pending > 0) || (n.href === '/inbox' && inbox > 0)) && (
-                    <motion.span key={n.href === '/inbox' ? inbox : pending} className="count" initial={{ scale: 0 }} animate={{ scale: 1 }}>
-                      {n.href === '/inbox' ? inbox : pending}
-                    </motion.span>
-                  )}
+                  {(() => {
+                    const c = n.href === '/approvals' ? pending : n.href === '/inbox' ? inbox : n.href === '/insights' ? insights : 0;
+                    return c > 0 ? (
+                      <motion.span key={c} className="count" initial={{ scale: 0 }} animate={{ scale: 1 }}>
+                        {c}
+                      </motion.span>
+                    ) : null;
+                  })()}
                 </Link>
               </div>
             );

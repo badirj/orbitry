@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Crosshair, House, Inbox, KeyRound, LayoutGrid, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Users, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Crosshair, House, Inbox, KeyRound, Lightbulb, LayoutGrid, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Users, Zap, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 
 interface Cmd { id: string; group: string; label: string; hint?: React.ReactNode; run: () => void }
@@ -11,6 +11,7 @@ interface Cmd { id: string; group: string; label: string; hint?: React.ReactNode
 export const NAV: { href: string; label: string; icon: LucideIcon; section: string }[] = [
   { href: '/', label: 'Home', icon: House, section: 'Overview' },
   { href: '/apps', label: 'Apps', icon: LayoutGrid, section: 'Overview' },
+  { href: '/insights', label: 'Insights', icon: Lightbulb, section: 'Overview' },
   { href: '/performance', label: 'Performance', icon: ChartNoAxesCombined, section: 'Overview' },
   { href: '/calendar', label: 'Calendar', icon: CalendarDays, section: 'Overview' },
   { href: '/content', label: 'Content', icon: Sparkles, section: 'Grow' },
