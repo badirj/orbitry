@@ -31,6 +31,8 @@ export function loadEnv() {
     secretKey: secretKey(),
     publicUrl: process.env.ORBITRY_PUBLIC_URL || `http://localhost:${port}`,
     allowSignup: bool(process.env.ORBITRY_ALLOW_SIGNUP, false),
+    /** One-click demo sign-in. On by default in development, forced off in production. */
+    demoLogin: process.env.NODE_ENV !== 'production' && bool(process.env.ORBITRY_DEMO_LOGIN, true),
     embeddedWorker: bool(process.env.ORBITRY_EMBEDDED_WORKER, true),
     /** 'remotion' to enable template video rendering (needs @orbitry/video). */
     video: process.env.ORBITRY_VIDEO || '',

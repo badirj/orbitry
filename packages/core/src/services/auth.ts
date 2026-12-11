@@ -27,6 +27,8 @@ export interface SessionInfo {
   actor: Actor & { type: 'user' };
 }
 
+export const DEMO_EMAIL = 'demo@example.com';
+
 export function authService(ctx: CoreContext) {
   const { db } = ctx;
 
@@ -72,6 +74,24 @@ export function authService(ctx: CoreContext) {
         : (await hashPassword(input.password), false);
       if (!user || !ok) throw unauthorized('Wrong email or password');
       return { userId: user.id, ...(await createSession(user.id)) };
+    },
+
+    /** Sign in as the demo user, creating it (and its workspace) on first use. Only when demoLogin is on. */
+    async demo() {
+      if (!ctx.demoLogin) throw forbidden('Demo sign-in is off on this instance');
+      let [user] = await db.select().from(tables.users).where(eq(tables.users.email, DEMO_EMAIL));
+      if (!user) {
+        const userId = newId('usr');
+        const workspaceId = newId('ws');
+        await db.transaction(async (tx) => {
+          // A random password nobody knows: the demo account can only be entered through this button.
+          await tx.insert(tables.users).values({ id: userId, email: DEMO_EMAIL, name: 'Demo', passwordHash: await hashPassword(randomString(32)) });
+          await tx.insert(tables.workspaces).values({ id: workspaceId, name: 'Demo Studio' });
+          await tx.insert(tables.memberships).values({ workspaceId, userId, role: 'owner' });
+        });
+        [user] = await db.select().from(tables.users).where(eq(tables.users.id, userId));
+      }
+      return { userId: user!.id, ...(await createSession(user!.id)) };
     },
 
     async logout(token: string) {

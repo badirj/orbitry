@@ -211,6 +211,9 @@ export function asoService(ctx: CoreContext) {
       await audit.record(actor, 'aso.keywords_add', { type: 'app', id: app.id }, { terms: rows.map((x) => x.term), country: q.country });
       // Check right away so the table has positions; ~1 request per keyword.
       for (const row of rows) await check(row);
+      // First keywords of the day: also snapshot listings so the comparison is not empty.
+      const [snap] = await db.select({ d: s.date }).from(s).where(and(eq(s.workspaceId, actor.workspaceId), eq(s.date, today()))).limit(1);
+      if (!snap) await snapshotWorkspace(actor.workspaceId).catch((err) => ctx.logger.warn('store snapshot failed', { error: (err as Error).message }));
       return { added: rows.length };
     },
 
@@ -235,14 +238,11 @@ export function asoService(ctx: CoreContext) {
       if (!rows.length) return { app: { id: app.id, name: app.name, iosAppStoreId: app.iosAppStoreId }, competitors, data: [] };
       const from = addDays(today(), -(q.days - 1));
       const history = await db.select().from(r).where(and(inArray(r.keywordId, rows.map((x) => x.id)), gte(r.date, from))).orderBy(asc(r.date));
-      const dates = Array.from({ length: q.days }, (_, i) => addDays(from, i));
       return {
         app: { id: app.id, name: app.name, iosAppStoreId: app.iosAppStoreId },
         competitors,
         data: rows.map((row) => {
           const own = history.filter((h) => h.keywordId === row.id && h.iosAppStoreId === mine);
-          const by = new Map(own.map((h) => [h.date, h.rank]));
-          const series = dates.map((d) => (by.has(d) ? by.get(d)! : undefined));
           const known = own.filter((h) => h.rank !== undefined);
           const now = known.at(-1)?.rank ?? null;
           const then = known.find((h) => h.date >= addDays(today(), -7))?.rank ?? null;
@@ -258,7 +258,8 @@ export function asoService(ctx: CoreContext) {
             rank: now,
             /** Positive = moved up. Null when either end is unranked or unknown. */
             change: now != null && then != null ? then - now : null,
-            series,
+            /** Checked days only; rank null = not in the top 200 that day. */
+            series: own.map((h) => ({ date: h.date, rank: h.rank })),
             competitors: competitors.map((c) => ({
               iosAppStoreId: c.id,
               name: c.name,

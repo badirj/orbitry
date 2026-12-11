@@ -60,7 +60,7 @@ describe('App Store keyword tracking', () => {
     expect(habit).toMatchObject({ country: 'DE', rank: 3, competitors: [{ name: 'Streaks', rank: 2 }] });
     expect(habit.leaders[0]).toMatchObject({ iosAppStoreId: '900' });
     expect(habit.difficulty).toBeGreaterThan(50);
-    expect(habit.series.at(-1)).toBe(3);
+    expect(habit.series.at(-1).rank).toBe(3);
     const streak = res.data.find((k: { term: string }) => k.term === 'streak app');
     expect(streak.rank).toBeNull();
 

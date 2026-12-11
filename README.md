@@ -12,6 +12,8 @@ A small app team juggles App Store Connect, Play Console, RevenueCat, an MMP, Me
 
 ## Quick start (local, no Docker)
 
+In development the sign-in page has a **Try the demo account** button. It signs you in to a shared demo workspace without a password. It is always off when `NODE_ENV=production`; you can also turn it off with `ORBITRY_DEMO_LOGIN=false`.
+
 ```bash
 npm install
 npm run dev          # API on :4000, embedded PGlite database in ./.data
@@ -61,6 +63,7 @@ Any MCP client that speaks Streamable HTTP works. A key only sees the tools its 
 | `draft_captions` (only when the AI assistant is on) | `content:write` |
 | `list_campaign_ads` / `pause_ad`, `resume_ad` | `campaigns:read` / `campaigns:write` |
 | `list_competitors`, `get_competitor_ads`, `find_competitor_apps`, `competitor_creative_brief` (AI) / `track_competitor` | `intel:read` / `intel:write` |
+| `get_keyword_ranks`, `get_store_changes`, `suggest_keywords` (AI) / `track_keywords` | `intel:read` / `intel:write` |
 
 Keys can also be limited to specific apps. Every write is recorded in the audit log.
 
@@ -133,6 +136,22 @@ Limits come from the libraries themselves. They disclose commercial ads only whe
 
 Your own campaigns go one level deeper too: expand a campaign on the app page to see each ad's spend, installs, CPI and CTR. The best and worst CPIs are flagged. You can pause or resume a single ad (`ad.pause` / `ad.resume`, same guardrails as campaigns). Available for Meta Ads and the sandbox.
 
+## App Store optimization (ASO)
+
+The **App Store** page tracks where you rank in App Store search.
+
+1. **Link your app to its listing.** Search the App Store by name and pick yours.
+2. **Track keywords per storefront**, for example "habit tracker" in US or DE. Ranks are checked when you add a keyword, then once a day. For each keyword you see:
+   - your position in the top 200, and its move over 7 days;
+   - a 30-day trend;
+   - a 0–100 difficulty score, based on how established the top 10 apps are;
+   - the top 3 apps;
+   - where your tracked competitors rank. A competitor that ranks above you is flagged.
+3. **Suggest keywords** (with the AI assistant on): Claude reads your listing and your competitors, then proposes searches across category, feature, problem and long-tail terms. Tap one to track it.
+4. **Listings and store changes.** Orbitry takes a daily snapshot of your apps' and your competitors' listings in the US storefront. Listings sit side by side with rating, rating count, new ratings this week, version and price. A timeline records new versions with release notes, rating moves, price changes, renames and new screenshots.
+
+The data comes from Apple's public iTunes Search and Lookup APIs, so no key is needed. Search popularity is not public, so Orbitry does not invent it. Google Play has no public search API, and is not covered.
+
 ## Safe retries: Idempotency-Key
 
 Send `Idempotency-Key: <unique string>` on any write. A retry with the same key gets the original response back, with the header `Idempotent-Replayed: true`. Reusing the key for a different request returns `409`. Keys are kept for 24 hours.
@@ -193,6 +212,8 @@ GET  /v1/intel/suggest?appId&term GET /v1/intel/lookup?q    GET/POST /v1/competi
 POST /v1/competitors/scan         POST /v1/competitors/:id/scan   GET /v1/intel/activity?days
 GET  /v1/intel/ads?competitorId&status&winners&saved&platform&q&sort=longest|newest|reach
 POST /v1/intel/ads/:id/save {saved}   POST /v1/ai/competitor-brief {competitorIds, appId}
+GET  /v1/aso/keywords?appId&country&days   POST /v1/aso/keywords {appId, terms, country}   DELETE /v1/aso/keywords/:id
+POST /v1/aso/refresh {appId}      GET /v1/aso/listings   GET /v1/aso/events   POST /v1/ai/keywords {appId, country}
 GET  /v1/links  POST /v1/links    GET /v1/apps/:id/sdk    GET /v1/apps/:id/installs
 GET  /v1/video/templates          POST /v1/video/renders {template, props, assets, variants}
 GET  /v1/members                  POST /v1/invites

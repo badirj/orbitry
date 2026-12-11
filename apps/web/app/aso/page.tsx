@@ -20,7 +20,7 @@ interface Keyword {
   lastError: string | null;
   rank: number | null;
   change: number | null;
-  series: (number | null | undefined)[];
+  series: { date: string; rank: number | null }[];
   competitors: { iosAppStoreId: string; name: string; rank: number | null }[];
 }
 interface Listing {
@@ -115,7 +115,7 @@ function Aso({ me }: { me: Me }) {
       toast('ok', r.added ? `Tracking ${r.added} keyword${r.added === 1 ? '' : 's'}` : 'Already tracked');
       setInput('');
       setIdeas((x) => x && x.filter((i) => !clean.includes(i.term)));
-      await load();
+      await Promise.all([load(), loadStore()]);
     } catch (e) {
       toast('err', (e as Error).message);
     } finally {
@@ -285,15 +285,16 @@ function Aso({ me }: { me: Me }) {
               <span className="hide-sm">30 days</span>
               <span className="hide-sm">Difficulty</span>
               <span className="hide-sm">Competitors</span>
-              <span className="hide-sm">Top 3</span>
+              <span className="hide-sm hide-md">Top 3</span>
               <span />
             </div>
             {res && res.data.length === 0 && <p className="muted" style={{ padding: 20, margin: 0 }}>No keywords yet for {country}. Add the searches you want to win.</p>}
             {!res && <div className="shimmer" style={{ height: 120, margin: 12, borderRadius: 10 }} />}
             <AnimatePresence initial={false}>
               {res?.data.map((k, i) => {
-                let last = 0;
-                const score = k.series.map((r) => (r === undefined ? last : (last = r == null ? 0 : 201 - r)));
+                // Higher is better on the chart; unranked days sit at the bottom.
+                const score = k.series.map((p) => (p.rank == null ? 0 : 201 - p.rank));
+                const line = score.length > 1 ? score : [score[0] ?? 0, score[0] ?? 0];
                 return (
                   <motion.div
                     key={k.id}
@@ -312,7 +313,7 @@ function Aso({ me }: { me: Me }) {
                       {k.change == null || k.change === 0 ? '·' : `${k.change > 0 ? '▲' : '▼'}${Math.abs(k.change)}`}
                     </span>
                     <span className="hide-sm kw-spark">
-                      <Sparkline data={score.length > 1 ? score : [0, ...score]} id={`kw-${k.id}`} color={k.rank != null && k.rank <= 10 ? 'var(--good)' : 'var(--accent)'} />
+                      <Sparkline data={line} id={`kw-${k.id}`} color={k.rank != null && k.rank <= 10 ? 'var(--good)' : 'var(--accent)'} />
                     </span>
                     <span className="hide-sm">
                       <span className="diff-bar" title={`Difficulty ${k.difficulty ?? '?'} / 100`}>
@@ -327,7 +328,7 @@ function Aso({ me }: { me: Me }) {
                         </span>
                       ))}
                     </span>
-                    <span className="hide-sm kw-leaders">
+                    <span className="hide-sm hide-md kw-leaders">
                       {k.leaders.map((l) => (
                         <span key={l.iosAppStoreId} title={l.name}>
                           <Icon src={l.iconUrl} name={l.name} size={22} />

@@ -23,6 +23,7 @@ const core = createCore({
   secretKey: env.secretKey,
   publicUrl: env.publicUrl,
   allowSignup: env.allowSignup,
+  demoLogin: env.demoLogin,
   allowPrivateHosts: env.allowPrivateHosts,
   registry: await loadRegistry(env.connectors),
   ai: aiFromEnv(),

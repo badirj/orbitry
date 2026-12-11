@@ -458,7 +458,7 @@ button.expand { padding: 0 6px; margin-right: 2px; }
 .chip.idea.long_tail { border-color: rgba(52, 211, 153, 0.4); }
 .chip.idea.problem { border-color: rgba(251, 191, 36, 0.4); }
 .kw-card { padding: 0; margin-top: 14px; overflow: hidden; }
-.kw-head, .kw-row { display: grid; grid-template-columns: minmax(140px, 1.6fr) 64px 56px 110px 110px minmax(120px, 1.4fr) 84px 32px; gap: 12px; align-items: center; padding: 10px 14px; }
+.kw-head, .kw-row { display: grid; grid-template-columns: minmax(110px, 1.4fr) 52px 44px minmax(70px, 1fr) 96px minmax(90px, 1.2fr) 76px 28px; gap: 12px; align-items: center; padding: 10px 14px; }
 .kw-head { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--border); }
 .kw-row { border-bottom: 1px solid var(--border); overflow: hidden; }
 .kw-row:last-child { border-bottom: 0; }
@@ -502,9 +502,19 @@ button.expand { padding: 0 6px; margin-right: 2px; }
 .tl-item.rating .tl-dot { background: var(--warn); box-shadow: 0 0 0 3px var(--bg), 0 0 10px var(--warn); }
 .tl-item.price .tl-dot { background: var(--good); box-shadow: 0 0 0 3px var(--bg), 0 0 10px var(--good); }
 .tl-notes { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 1280px) and (min-width: 961px) {
+  .kw-head, .kw-row { grid-template-columns: minmax(110px, 1.4fr) 52px 44px minmax(70px, 1fr) 96px minmax(90px, 1.2fr) 28px; }
+  .hide-md { display: none !important; }
+}
 @media (max-width: 960px) {
   .kw-head, .kw-row { grid-template-columns: minmax(0, 1fr) 56px 48px 28px; }
   .hide-sm { display: none !important; }
   .kw-x { opacity: 1; }
   .kw-add input { width: 100%; }
 }
+
+/* ---------- Demo sign-in ---------- */
+.or-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--faint); font-size: 12px; }
+.or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.demo-btn { width: 100%; padding: 10px; border-radius: 10px; border: 1px dashed rgba(124, 108, 255, 0.55); background: rgba(124, 108, 255, 0.08); color: var(--text); font-weight: 550; }
+.demo-btn:hover { background: rgba(124, 108, 255, 0.16); border-style: solid; }

@@ -16,6 +16,8 @@ export interface CoreContext {
   connectorFetch: typeof fetch;
   publicUrl: string;
   allowSignup: boolean;
+  /** One-click sign-in as a shared demo user. Development only: never on in production. */
+  demoLogin: boolean;
   storage: Storage;
   /** Largest accepted upload in bytes. */
   maxUploadBytes: number;

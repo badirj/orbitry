@@ -125,6 +125,14 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.json({ userId: res.userId });
   });
 
+  app.get('/v1/auth/options', (c) => c.json({ demoLogin: core.ctx.demoLogin }));
+  app.post('/v1/auth/demo', async (c) => {
+    if (!core.ctx.demoLogin) return c.json({ error: { code: 'not_found', message: 'Not found' } }, 404);
+    const res = await core.auth.demo();
+    setSession(c, res.token, res.expiresAt);
+    return c.json({ userId: res.userId });
+  });
+
   app.post('/v1/auth/accept-invite', async (c) => {
     if (!loginLimiter(`ip:${clientIp(c)}`)) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many attempts. Try again later.' } }, 429);

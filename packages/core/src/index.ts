@@ -57,6 +57,7 @@ export interface CoreOptions {
   fetch?: typeof fetch;
   publicUrl?: string;
   allowSignup?: boolean;
+  demoLogin?: boolean;
   storage?: Storage;
   maxUploadBytes?: number;
   videoRenderer?: VideoRenderer | null;
@@ -76,6 +77,7 @@ export function createCore(opts: CoreOptions) {
     connectorFetch: guardedFetch(opts.fetch ?? globalThis.fetch, opts.allowPrivateHosts ?? false),
     publicUrl: opts.publicUrl ?? 'http://localhost:4000',
     allowSignup: opts.allowSignup ?? false,
+    demoLogin: opts.demoLogin ?? false,
     storage: opts.storage ?? diskStorage('.data/assets'),
     maxUploadBytes: opts.maxUploadBytes ?? 256 * 1024 * 1024,
     videoRenderer: opts.videoRenderer ?? null,

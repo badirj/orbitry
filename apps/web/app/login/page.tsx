@@ -1,13 +1,29 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 
 export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    api<{ demoLogin: boolean }>('/auth/options').then((o) => setDemo(o.demoLogin)).catch(() => {});
+  }, []);
+
+  async function demoLogin() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/auth/demo', { method: 'POST' });
+      window.location.href = '/';
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -67,6 +83,19 @@ export default function LoginPage() {
               {busy ? '…' : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
           </form>
+          <AnimatePresence>
+            {demo && (
+              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ overflow: 'hidden' }}>
+                <div className="or-divider">
+                  <span>or</span>
+                </div>
+                <motion.button type="button" className="demo-btn" disabled={busy} onClick={demoLogin} whileHover={{ y: -1 }} whileTap={{ scale: 0.98 }}>
+                  <span className="ai-spark-inline">▶</span> Try the demo account
+                </motion.button>
+                <p className="muted" style={{ fontSize: 11.5, margin: '8px 0 0', textAlign: 'center' }}>Development only. Turned off in production.</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         <p className="muted" style={{ marginTop: 16 }}>
           {mode === 'login' ? 'First time on this instance? ' : 'Already have an account? '}
