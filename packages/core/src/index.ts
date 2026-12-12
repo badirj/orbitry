@@ -45,6 +45,7 @@ export { aiFromEnv, anthropicProvider, DEFAULT_AI_MODEL, type AiProvider, type A
 export { sumMetrics } from './services/engagement';
 export { advertiserMatches, mapItunes, WINNER_DAYS } from './services/competitors';
 export { difficultyOf, diffListing } from './services/aso';
+export { parsePlayPage, playPackageOf } from './services/competitors';
 export { anomaly, weekStart } from './services/insights';
 export { GOAL_METRICS, monthOf, project } from './services/goals';
 export * from './guardrails';

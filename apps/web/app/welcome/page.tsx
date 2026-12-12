@@ -1,23 +1,15 @@
 'use client';
 
 import { OrbitryLogo } from '@/components/Brand';
-import { ArrowRight, Bot, Check, Loader2, Search, Sparkles, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, Check, Loader2, Sparkles, Star } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AppIcon, BrandLogo } from '@/components/Logo';
 import { api } from '@/lib/api';
+import { StoreSearch, type Hit } from '@/components/StoreSearch';
 import { appsChanged } from '@/lib/current-app';
 
-interface StoreApp {
-  iosAppStoreId: string;
-  name: string;
-  sellerName: string | null;
-  iconUrl: string | null;
-  category: string | null;
-  rating: number | null;
-  ratingCount: number | null;
-}
 interface Connector { id: string; name: string; category: string; scope: 'app' | 'workspace' }
 interface Created { id: string; name: string; iconUrl: string | null }
 
@@ -29,6 +21,7 @@ const compact = (n: number) => Intl.NumberFormat('en', { notation: 'compact', ma
 export default function Welcome() {
   const [step, setStep] = useState(0);
   const [app, setApp] = useState<Created | null>(null);
+  const [platform, setPlatform] = useState<Platform>('ios');
   const [first, setFirst] = useState(true);
 
   useEffect(() => {
@@ -71,15 +64,16 @@ export default function Welcome() {
           {step === 0 && (
             <FindApp
               first={first}
-              onCreated={(a) => {
+              onCreated={(a, p) => {
                 setApp(a);
+                setPlatform(p);
                 localStorage.setItem('orbitry:app', a.id);
                 appsChanged();
                 setStep(1);
               }}
             />
           )}
-          {step === 1 && app && <Sources app={app} onNext={() => setStep(2)} />}
+          {step === 1 && app && <Sources app={app} platform={platform} onNext={() => setStep(2)} />}
           {step === 2 && app && <Agent app={app} />}
         </motion.div>
       </AnimatePresence>
@@ -87,36 +81,31 @@ export default function Welcome() {
   );
 }
 
-function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created) => void }) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<StoreApp[] | null>(null);
+type Platform = 'ios' | 'android' | 'both';
+const PLATFORMS: { id: Platform; title: string; body: string; logos: string[] }[] = [
+  { id: 'ios', title: 'App Store', body: 'iPhone and iPad', logos: ['app-store-connect'] },
+  { id: 'android', title: 'Google Play', body: 'Android phones and tablets', logos: ['google-play'] },
+  { id: 'both', title: 'Both stores', body: 'One app, two platforms', logos: ['app-store-connect', 'google-play'] },
+];
+
+function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created, platform: Platform) => void }) {
+  const [platform, setPlatform] = useState<Platform | null>(null);
+  const [ios, setIos] = useState<Hit | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [manual, setManual] = useState(false);
 
-  // Search as you type, debounced.
-  useEffect(() => {
-    if (q.trim().length < 2) return setResults(null);
-    const t = setTimeout(() => {
-      setBusy('search');
-      api<{ data: StoreApp[] }>(`/intel/lookup?q=${encodeURIComponent(q.trim())}`)
-        .then((r) => (setResults(r.data), setError(null)))
-        .catch((e) => setError(e.message))
-        .finally(() => setBusy(null));
-    }, 350);
-    return () => clearTimeout(t);
-  }, [q]);
-
-  async function create(body: Record<string, unknown>, key: string) {
+  async function create(body: Record<string, unknown>, key: string, p: Platform) {
     setBusy(key);
     setError(null);
     try {
-      onCreated(await api<Created>('/apps', { method: 'POST', body }));
+      onCreated(await api<Created>('/apps', { method: 'POST', body }), p);
     } catch (e) {
       setError((e as Error).message);
       setBusy(null);
     }
   }
+  const iosBody = (h: Hit) => ({ name: h.name, iconUrl: h.iconUrl, iosAppStoreId: h.key });
 
   async function demo() {
     setBusy('demo');
@@ -132,6 +121,12 @@ function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created)
     }
   }
 
+  const back = (
+    <button className="ghost back-link" onClick={() => (setIos(null), setPlatform(null), setBusy(null))}>
+      <ArrowLeft size={14} /> Change store
+    </button>
+  );
+
   return (
     <>
       <h1 className="onboard-title">
@@ -143,52 +138,89 @@ function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created)
           'Add an app'
         )}
       </h1>
-      <p className="muted onboard-sub">Find it on the App Store and we fill in the name, icon and store id. Ratings, keyword ranks and competitors work right away, before you connect anything.</p>
 
-      <div className="big-search">
-        {busy === 'search' ? <Loader2 size={18} className="spin-icon" /> : <Search size={18} />}
-        <input autoFocus placeholder="Search the App Store: your app's name" value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+      {!platform && (
+        <>
+          <p className="muted onboard-sub">First, where do people download it? We look it up in the store and fill in the name, icon and store ids, so ratings, keyword ranks and competitors work before you connect anything.</p>
+          <div className="platform-grid">
+            {PLATFORMS.map((p, i) => (
+              <motion.button
+                key={p.id}
+                className="platform-card"
+                onClick={() => setPlatform(p.id)}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05 } }}
+                whileHover={{ y: -3 }}
+              >
+                <span className="platform-logos">
+                  {p.logos.map((l) => <BrandLogo key={l} id={l} size={44} />)}
+                </span>
+                <b>{p.title}</b>
+                <span className="muted">{p.body}</span>
+              </motion.button>
+            ))}
+          </div>
+        </>
+      )}
 
-      <div className="store-results">
-        <AnimatePresence initial={false}>
-          {results?.map((a, i) => (
-            <motion.button
-              key={a.iosAppStoreId}
-              className="store-result"
-              disabled={!!busy && busy !== 'search'}
-              onClick={() => create({ name: a.name, iconUrl: a.iconUrl, iosAppStoreId: a.iosAppStoreId }, a.iosAppStoreId)}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }}
-              exit={{ opacity: 0 }}
-              layout
-            >
-              <AppIcon src={a.iconUrl} name={a.name} size={48} />
-              <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                <div className="ellipsis" style={{ fontWeight: 600 }}>{a.name}</div>
-                <div className="muted ellipsis" style={{ fontSize: 12.5 }}>
-                  {[a.sellerName, a.category].filter(Boolean).join(' · ')}
-                </div>
-                {a.rating != null && (
-                  <div style={{ fontSize: 12, color: 'var(--warn)' }}>
-                    <Star size={11} className="ico" fill="currentColor" /> {a.rating} <span className="muted">({compact(a.ratingCount ?? 0)})</span>
-                  </div>
-                )}
-              </div>
-              <span className="pick">{busy === a.iosAppStoreId ? <Loader2 size={16} className="spin-icon" /> : <>This is mine <ArrowRight size={14} /></>}</span>
-            </motion.button>
-          ))}
-        </AnimatePresence>
-        {results && results.length === 0 && <p className="muted">No App Store results. Add it by hand below.</p>}
-      </div>
+      {platform === 'ios' && (
+        <>
+          <p className="muted onboard-sub">Search by the name people see in the store.</p>
+          <StoreSearch store="ios" picking={busy} onPick={(h) => create(iosBody(h), h.key, 'ios')} />
+          {back}
+        </>
+      )}
+
+      {platform === 'android' && (
+        <>
+          <p className="muted onboard-sub">Search by name, or paste the package name or the Play Store link for an exact match.</p>
+          <StoreSearch store="android" picking={busy} onPick={(h) => create({ name: h.name, iconUrl: h.iconUrl, androidPackage: h.key }, h.key, 'android')} />
+          {back}
+        </>
+      )}
+
+      {platform === 'both' && (
+        <>
+          <div className="pick-steps">
+            <span className={`pick-step ${ios ? 'done' : 'on'}`}>
+              <BrandLogo id="app-store-connect" size={22} /> {ios ? ios.name : 'App Store'} {ios && <Check size={14} />}
+            </span>
+            <span className="step-line" />
+            <span className={`pick-step ${ios ? 'on' : ''}`}>
+              <BrandLogo id="google-play" size={22} /> Google Play
+            </span>
+          </div>
+          {!ios ? (
+            <>
+              <p className="muted onboard-sub">Start with the App Store version.</p>
+              <StoreSearch store="ios" picking={busy} onPick={setIos} />
+            </>
+          ) : (
+            <>
+              <p className="muted onboard-sub">Now the same app on Google Play. We searched for “{ios.name}”; paste the package name if it is not listed.</p>
+              <StoreSearch
+                key="play"
+                store="android"
+                initial={ios.name}
+                picking={busy}
+                onPick={(h) => create({ ...iosBody(ios), androidPackage: h.key }, h.key, 'both')}
+              />
+              <button className="ghost back-link" onClick={() => create(iosBody(ios), 'ios-only', 'ios')} disabled={!!busy}>
+                Not on Google Play yet: add the iOS app only
+              </button>
+            </>
+          )}
+          {back}
+        </>
+      )}
 
       {error && <p className="error">{error}</p>}
 
       <div className="onboard-alt">
         <button className="ghost" onClick={() => setManual((m) => !m)}>
-          Not on the App Store yet, or Android only?
+          Not published yet? Add it by hand
         </button>
-        <span className="muted">·</span>
+        <span className="sep" />
         <button className="ghost" onClick={demo} disabled={!!busy}>
           <Sparkles size={14} /> {busy === 'demo' ? 'Loading 60 days of demo data…' : 'Just exploring: use demo data'}
         </button>
@@ -205,7 +237,8 @@ function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created)
             onSubmit={(e) => {
               e.preventDefault();
               const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-              create({ name: f.name, iosBundleId: f.iosBundleId || null, androidPackage: f.androidPackage || null }, 'manual');
+              const p: Platform = f.iosBundleId && f.androidPackage ? 'both' : f.androidPackage ? 'android' : 'ios';
+              create({ name: f.name, iosBundleId: f.iosBundleId || null, androidPackage: f.androidPackage || null }, 'manual', p);
             }}
           >
             <label>
@@ -232,12 +265,18 @@ function FindApp({ first, onCreated }: { first: boolean; onCreated: (a: Created)
   );
 }
 
-function Sources({ app, onNext }: { app: Created; onNext: () => void }) {
+function Sources({ app, platform, onNext }: { app: Created; platform: Platform; onNext: () => void }) {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   useEffect(() => {
     api<{ data: Connector[] }>('/connectors').then((r) => setConnectors(r.data.filter((c) => c.scope === 'app' && c.id !== 'sandbox')));
   }, []);
-  const ordered = [...connectors].sort((a, b) => (PICKS.indexOf(a.id) + 1 || 99) - (PICKS.indexOf(b.id) + 1 || 99));
+  const recommended: [string, string][] = [
+    ...(platform !== 'android' ? ([['app-store-connect', 'Downloads and reviews for the iOS app']] as [string, string][]) : []),
+    ...(platform !== 'ios' ? ([['google-play', 'Installs, uninstalls and reviews for the Android app']] as [string, string][]) : []),
+    ['revenuecat', 'Subscription revenue, trials, renewals, refunds and MRR'],
+  ];
+  const recIds = new Set(recommended.map(([id]) => id));
+  const ordered = [...connectors].filter((c) => !recIds.has(c.id) && (platform !== 'ios' || c.id !== 'google-play') && (platform !== 'android' || !['app-store-connect', 'apple-ads'].includes(c.id))).sort((a, b) => (PICKS.indexOf(a.id) + 1 || 99) - (PICKS.indexOf(b.id) + 1 || 99));
   const groups: [string, string][] = [
     ['stores', 'Stores'],
     ['revenue', 'Revenue'],
@@ -254,6 +293,25 @@ function Sources({ app, onNext }: { app: Created; onNext: () => void }) {
       </div>
       <h1 className="onboard-title">Where does {app.name}’s data live?</h1>
       <p className="muted onboard-sub">Connect what you use. Every source is read-only until you allow changes, and keys are encrypted at rest. You can do this later from the app page.</p>
+      <div style={{ marginTop: 22 }}>
+        <div className="nav-section" style={{ padding: '0 0 8px' }}>Recommended for {app.name}</div>
+        <div className="rec-grid">
+          {recommended.map(([id, why], i) => {
+            const c = connectors.find((x) => x.id === id);
+            if (!c) return null;
+            return (
+              <motion.a key={id} href={`/apps/${app.id}?connect=${id}`} className="rec-tile" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.05 } }} whileHover={{ y: -2 }}>
+                <BrandLogo id={id} size={40} />
+                <div style={{ minWidth: 0 }}>
+                  <b>{c.name}</b>
+                  <div className="muted" style={{ fontSize: 12.5 }}>{why}</div>
+                </div>
+                <ArrowRight size={15} className="rec-arrow" />
+              </motion.a>
+            );
+          })}
+        </div>
+      </div>
       {groups.map(([cat, label]) => {
         const items = ordered.filter((c) => c.category === cat);
         if (!items.length) return null;

@@ -58,6 +58,50 @@ export interface StoreApp {
   price: string | null;
 }
 
+/** An app on Google Play, read from its public store page. */
+export interface PlayApp {
+  androidPackage: string;
+  name: string;
+  sellerName: string | null;
+  iconUrl: string | null;
+  storeUrl: string;
+  category: string | null;
+  rating: number | null;
+  ratingCount: number | null;
+}
+
+const PACKAGE = /^[a-zA-Z][\w]*(\.[a-zA-Z0-9_]+)+$/;
+
+/** "com.x.y", or a Play URL with ?id=com.x.y. Returns null for a plain search term. */
+export function playPackageOf(q: string): string | null {
+  const t = q.trim();
+  const fromUrl = /[?&]id=([a-zA-Z0-9._]+)/.exec(t)?.[1];
+  if (fromUrl && PACKAGE.test(fromUrl)) return fromUrl;
+  return PACKAGE.test(t) ? t : null;
+}
+
+/** Read name, icon, developer and rating from the JSON-LD block of a Play store page. */
+export function parsePlayPage(html: string, androidPackage: string): PlayApp | null {
+  for (const m of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    try {
+      const d = JSON.parse(m[1]!) as { '@type'?: string; name?: string; image?: string; applicationCategory?: string; author?: { name?: string }; aggregateRating?: { ratingValue?: string; ratingCount?: string } };
+      if (d['@type'] !== 'SoftwareApplication' || !d.name) continue;
+      const rating = d.aggregateRating?.ratingValue ? Math.round(Number(d.aggregateRating.ratingValue) * 10) / 10 : null;
+      return {
+        androidPackage,
+        name: d.name,
+        sellerName: d.author?.name ?? null,
+        iconUrl: d.image ? `${d.image}=s256` : null,
+        storeUrl: `https://play.google.com/store/apps/details?id=${androidPackage}`,
+        category: d.applicationCategory ? d.applicationCategory.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : null,
+        rating,
+        ratingCount: d.aggregateRating?.ratingCount ? Number(d.aggregateRating.ratingCount) : null,
+      };
+    } catch {}
+  }
+  return null;
+}
+
 interface ItunesResult {
   trackId?: number;
   trackName?: string;
@@ -203,7 +247,36 @@ export function competitorsService(ctx: CoreContext) {
     return { competitorId: row.id, found, added, errors };
   }
 
+  const PLAY_HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; Orbitry)', 'Accept-Language': 'en' };
+  async function playDetails(pkg: string, country: string): Promise<PlayApp | null> {
+    const url = `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en&gl=${country}`;
+    const res = await ctx.connectorFetch(url, { headers: PLAY_HEADERS, signal: AbortSignal.timeout(12_000) });
+    if (res.status === 404) return null;
+    if (!res.ok) throw badRequest(`Google Play lookup failed (HTTP ${res.status})`);
+    return parsePlayPage(await res.text(), pkg);
+  }
+
   const svc = {
+    /**
+     * Find apps on Google Play: by package name or store URL (exact), or by name (the public
+     * search page, then each result's page). No key needed.
+     */
+    async playLookup(actor: Actor, raw: { q: string; country?: string; limit?: number }) {
+      requireScope(actor, 'intel:read');
+      const q = z.object({ q: z.string().trim().min(2).max(300), country: country.default('US'), limit: z.number().int().min(1).max(8).default(5) }).parse(raw);
+      const pkg = playPackageOf(q.q);
+      if (pkg) {
+        const one = await playDetails(pkg, q.country);
+        return { data: one ? [one] : [] };
+      }
+      const url = `https://play.google.com/store/search?q=${encodeURIComponent(q.q)}&c=apps&hl=en&gl=${q.country}`;
+      const res = await ctx.connectorFetch(url, { headers: PLAY_HEADERS, signal: AbortSignal.timeout(12_000) });
+      if (!res.ok) throw badRequest(`Google Play search failed (HTTP ${res.status})`);
+      const ids = [...new Set([...(await res.text()).matchAll(/\/store\/apps\/details\?id=([a-zA-Z0-9._]+)/g)].map((m) => m[1]!))].slice(0, q.limit);
+      const found = await Promise.all(ids.map((id) => playDetails(id, q.country).catch(() => null)));
+      return { data: found.filter((x): x is PlayApp => !!x) };
+    },
+
     /** Find apps on the App Store by name (iTunes Search API, no key needed). */
     async lookup(actor: Actor, raw: { q: string; country?: string; limit?: number }) {
       requireScope(actor, 'intel:read');

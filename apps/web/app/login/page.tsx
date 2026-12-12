@@ -1,6 +1,6 @@
 'use client';
 
-import { OrbitryLogo } from '@/components/Brand';
+import { OrbitryLogo, OrbitryMark } from '@/components/Brand';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
@@ -150,7 +150,9 @@ function Orbit() {
           </motion.div>
         </div>
       ))}
-      <motion.span className="orbit-core" animate={{ scale: [1, 1.05, 1] }} transition={{ duration: 4, repeat: Infinity }} />
+      <motion.span className="orbit-core" animate={{ scale: [1, 1.05, 1] }} transition={{ duration: 4, repeat: Infinity }}>
+        <OrbitryMark size={92} />
+      </motion.span>
     </div>
   );
 }

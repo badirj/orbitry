@@ -1,6 +1,8 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
+import { StoreSearch } from '@/components/StoreSearch';
+import { fieldLabel, GUIDES } from '@/lib/connector-guides';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Info, Lock, Plug, Plus } from 'lucide-react';
 import { AppCover } from '@/components/AppBackdrop';
 import { Fragment, use, useEffect, useState } from 'react';
 import { CampaignAds } from '@/components/CampaignAds';
@@ -8,8 +10,8 @@ import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
 import { AttributionPanel } from '@/components/AttributionPanel';
 import { AppIcon, BrandLogo } from '@/components/Logo';
-import { useApps, useCurrentApp } from '@/lib/current-app';
-import { motion } from 'motion/react';
+import { appsChanged, useApps, useCurrentApp } from '@/lib/current-app';
+import { AnimatePresence, motion } from 'motion/react';
 
 interface Overview {
   window: { from: string; to: string; days: number };
@@ -80,6 +82,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [days, setDays] = useState(7);
   const [ov, setOv] = useState<Overview | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [connLoaded, setConnLoaded] = useState(false);
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [rotating, setRotating] = useState<string | null>(null);
@@ -106,7 +109,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [error, setError] = useState<string | null>(null);
 
   const loadConnections = () =>
-    api<{ data: Connection[] }>('/connections').then((r) => setConnections(r.data.filter((c) => c.appId === id)));
+    api<{ data: Connection[] }>('/connections').then((r) => (setConnections(r.data.filter((c) => c.appId === id)), setConnLoaded(true)));
 
   useEffect(() => {
     api(`/apps/${id}`).then(setApp).catch((e) => setError(e.message));
@@ -141,9 +144,13 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
             {app && <AppIcon src={app.iconUrl} name={app.name} size={64} />}
             <div>
               <h1 style={{ margin: 0, fontSize: 26 }}>{app?.name ?? '…'}</h1>
-              <div className="muted" style={{ fontSize: 12.5 }}>
-                {[app?.iosBundleId, app?.androidPackage, app?.iosAppStoreId && `App Store #${app.iosAppStoreId}`].filter(Boolean).join(' · ') || 'No store ids yet'}
-              </div>
+              {app && (
+                <StoreLinks
+                  app={app}
+                  canWrite={canWrite}
+                  onAdd={(patch) => api(`/apps/${id}`, { method: 'PATCH', body: patch }).then((a) => (setApp(a as typeof app), appsChanged()))}
+                />
+              )}
             </div>
           </div>
           {ov && <p className="muted" style={{ margin: '14px 0 0', fontSize: 12.5 }}>{ov.window.from} – {ov.window.to}, compared with the previous {days} days</p>}
@@ -155,6 +162,24 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
         </select>
       </div>
 
+      {connLoaded && connections.length === 0 && (
+        <motion.div className="card no-data" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <span className="empty-icon"><Plug size={18} /></span>
+          <div className="grow">
+            <b>No data sources yet</b>
+            <p className="muted" style={{ margin: '3px 0 0', fontSize: 13 }}>
+              Ratings, keyword ranks, listing changes and competitors already work from the public store pages. For downloads connect {app?.androidPackage && !app.iosAppStoreId ? 'Google Play' : app?.androidPackage ? 'App Store Connect and Google Play' : 'App Store Connect'}; for revenue and subscriptions connect RevenueCat.
+            </p>
+          </div>
+          {canWrite && (
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {(app?.iosAppStoreId || !app?.androidPackage) && <a className="button" href={`?connect=app-store-connect#connect`}><BrandLogo id="app-store-connect" size={18} /> App Store Connect</a>}
+              {app?.androidPackage && <a className="button" href={`?connect=google-play#connect`}><BrandLogo id="google-play" size={18} /> Google Play</a>}
+              <a className="button primary" href={`?connect=revenuecat#connect`}><BrandLogo id="revenuecat" size={18} /> RevenueCat</a>
+            </div>
+          )}
+        </motion.div>
+      )}
       <div className="grid" style={{ marginTop: 16 }}>
         {KPIS.map((k) => {
           const change = ov?.change[k.key];
@@ -297,14 +322,73 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
         ))}
       </div>
 
-      {canWrite && <AddConnection appId={id} connectors={connectors} onAdded={loadConnections} />}
+      {canWrite && <AddConnection appId={id} app={app} connectors={connectors} onAdded={loadConnections} />}
       <AttributionPanel appId={id} canWrite={canWrite} />
       {error && <p className="error">{error}</p>}
     </>
   );
 }
 
-function AddConnection({ appId, connectors, onAdded }: { appId: string; connectors: Connector[]; onAdded: () => void }) {
+/** Config values Orbitry already knows from the app record. */
+/** Store chips under the app name; the missing store can be added in place. */
+function StoreLinks({ app, canWrite, onAdd }: { app: { name: string; iosAppStoreId: string | null; androidPackage: string | null; iosBundleId: string | null }; canWrite: boolean; onAdd: (patch: Record<string, string>) => Promise<unknown> }) {
+  const [adding, setAdding] = useState<'ios' | 'android' | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <>
+      <div className="store-chips">
+        {app.iosAppStoreId ? (
+          <a className="store-chip" href={`https://apps.apple.com/app/id${app.iosAppStoreId}`} target="_blank" rel="noreferrer">
+            <BrandLogo id="app-store-connect" size={18} /> App Store <ArrowUpRight size={12} />
+          </a>
+        ) : app.iosBundleId ? (
+          <span className="store-chip"><BrandLogo id="app-store-connect" size={18} /> {app.iosBundleId}</span>
+        ) : null}
+        {app.androidPackage && (
+          <a className="store-chip" href={`https://play.google.com/store/apps/details?id=${app.androidPackage}`} target="_blank" rel="noreferrer">
+            <BrandLogo id="google-play" size={18} /> Google Play <ArrowUpRight size={12} />
+          </a>
+        )}
+        {canWrite && !app.iosAppStoreId && (
+          <button className="store-chip add" onClick={() => setAdding(adding === 'ios' ? null : 'ios')}><Plus size={12} /> App Store</button>
+        )}
+        {canWrite && !app.androidPackage && (
+          <button className="store-chip add" onClick={() => setAdding(adding === 'android' ? null : 'android')}><Plus size={12} /> Google Play</button>
+        )}
+      </div>
+      <AnimatePresence>
+        {adding && (
+          <motion.div className="store-add" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            <StoreSearch
+              store={adding}
+              initial={app.name}
+              picking={busy}
+              onPick={async (h) => {
+                setBusy(h.key);
+                try {
+                  await onAdd(adding === 'ios' ? { iosAppStoreId: h.key } : { androidPackage: h.key });
+                  setAdding(null);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function knownConfig(provider: string, app: { iosAppStoreId: string | null; androidPackage: string | null } | null): Record<string, string> {
+  if (!app) return {};
+  if (provider === 'google-play' && app.androidPackage) return { packageName: app.androidPackage };
+  if (provider === 'app-store-connect' && app.iosAppStoreId) return { appleId: app.iosAppStoreId };
+  if (provider === 'appsflyer') return app.iosAppStoreId ? { appId: `id${app.iosAppStoreId}` } : app.androidPackage ? { appId: app.androidPackage } : {};
+  return {};
+}
+
+function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app: { iosAppStoreId: string | null; androidPackage: string | null } | null; connectors: Connector[]; onAdded: () => void }) {
   const [provider, setProvider] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -339,6 +423,8 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
   const required = new Set(connector.credentialsSchema.required ?? []);
   const configFields = Object.entries(connector.configSchema.properties ?? {});
   const configRequired = new Set(connector.configSchema.required ?? []);
+  const known = knownConfig(connector.id, app);
+  const guide = GUIDES[connector.id];
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -375,7 +461,8 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
     <>
       <h2 id="connect">Connect a source</h2>
       {picker}
-      <motion.form key={connector.id} className="stack card" onSubmit={submit} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ marginTop: 14 }}>
+      <div className={`connect-wrap ${guide ? 'with-guide' : ''}`}>
+      <motion.form key={connector.id} className="stack card" onSubmit={submit} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <div className="row" style={{ gap: 12 }}>
           <BrandLogo id={connector.id} size={40} />
           <strong style={{ fontSize: 15 }}>{connector.name}</strong>
@@ -386,8 +473,7 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
         </p>
         {fields.map(([name, f]) => (
           <label key={name}>
-            {name}
-            {!required.has(name) && <span className="muted"> (optional)</span>}
+            <span className="field-name">{fieldLabel(name)}{!required.has(name) && <span className="muted"> (optional)</span>}</span>
             {/key$|json$/i.test(name) && !/^api/i.test(name) ? (
               <textarea
                 name={`cred.${name}`}
@@ -395,11 +481,11 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
                 spellCheck={false}
                 autoComplete="off"
                 required={required.has(name)}
-                placeholder={f.description}
               />
             ) : (
-              <input name={`cred.${name}`} type="password" autoComplete="off" required={required.has(name)} placeholder={f.description} />
+              <input name={`cred.${name}`} type="password" autoComplete="off" required={required.has(name)} />
             )}
+            {f.description && <span className="field-hint">{f.description}</span>}
           </label>
         ))}
         {configFields.map(([name, f]) =>
@@ -409,22 +495,40 @@ function AddConnection({ appId, connectors, onAdded }: { appId: string; connecto
             </label>
           ) : (
             <label key={name}>
-              {name}
-              {!configRequired.has(name) && <span className="muted"> (optional)</span>}
+              <span className="field-name">{fieldLabel(name)}{!configRequired.has(name) && <span className="muted"> (optional)</span>}</span>
               <input
                 name={`cfg.${name}`}
                 type={f.type === 'number' ? 'number' : 'text'}
                 step="any"
                 required={configRequired.has(name)}
-                placeholder={f.description}
-                defaultValue={Array.isArray(f.default) ? f.default.join(', ') : typeof f.default === 'string' ? f.default : undefined}
+                defaultValue={known[name] ?? (Array.isArray(f.default) ? f.default.join(', ') : typeof f.default === 'string' ? f.default : undefined)}
               />
+              {f.description && <span className="field-hint">{known[name] ? `Filled in from this app. ${f.description}` : f.description}</span>}
             </label>
           ),
         )}
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Checking…' : `Connect ${connector.name}`}</button>
+        <p className="muted" style={{ margin: 0, fontSize: 12 }}><Lock size={11} className="ico" /> Keys are encrypted at rest and only used to read data. Orbitry asks before it changes anything.</p>
       </motion.form>
+      {guide && (
+        <motion.aside key={`g-${connector.id}`} className="card guide" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.08 } }}>
+          <div className="row" style={{ gap: 8 }}>
+            <b className="grow">How to connect</b>
+            <span className="muted" style={{ fontSize: 12 }}><Clock size={12} className="ico" /> about {guide.minutes} min</span>
+          </div>
+          <ol className="guide-steps">
+            {guide.steps.map((st, i) => <li key={i}>{st}</li>)}
+          </ol>
+          <div className="field-label" style={{ marginTop: 6 }}>You get</div>
+          <ul className="guide-gives">
+            {guide.gives.map((g) => <li key={g}><Check size={13} /> {g}</li>)}
+          </ul>
+          {guide.note && <div className="guide-note"><Info size={14} /> <span>{guide.note}</span></div>}
+          {connector.docsUrl && <a className="link-arrow" href={connector.docsUrl} target="_blank" rel="noreferrer">{connector.name} docs <ArrowUpRight size={13} /></a>}
+        </motion.aside>
+      )}
+      </div>
     </>
   );
 }

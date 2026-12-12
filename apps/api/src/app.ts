@@ -477,6 +477,9 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/intel/lookup', async (c) =>
     c.json(await core.competitors.lookup(c.get('actor'), { q: c.req.query('q') ?? '', country: c.req.query('country') })),
   );
+  api.get('/intel/play-lookup', async (c) =>
+    c.json(await core.competitors.playLookup(c.get('actor'), { q: c.req.query('q') ?? '', country: c.req.query('country') })),
+  );
   api.get('/intel/suggest', async (c) =>
     c.json(await core.competitors.suggest(c.get('actor'), { appId: c.req.query('appId'), term: c.req.query('term'), country: c.req.query('country') })),
   );

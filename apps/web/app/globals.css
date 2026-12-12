@@ -642,7 +642,7 @@ main h1 { margin-top: 6px; }
 .auth2-side { position: relative; overflow: hidden; border-left: 1px solid var(--border); background: radial-gradient(60% 50% at 50% 45%, rgba(124,108,255,0.22), transparent 70%), #0b0b0f; display: grid; place-items: center; }
 .orbit { position: relative; width: 440px; height: 440px; }
 .orbit-ring { position: absolute; border-radius: 50%; border: 1px dashed rgba(255,255,255,0.09); }
-.orbit-core { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px; border-radius: 24px; background: var(--grad); box-shadow: 0 0 80px rgba(124,108,255,0.6), 0 0 0 1px rgba(255,255,255,0.15) inset; }
+.orbit-core { position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px; border-radius: 30px; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(124,108,255,0.22), rgba(12,11,20,0.95) 70%); box-shadow: 0 0 90px rgba(124,108,255,0.45), 0 0 0 1px rgba(255,255,255,0.1) inset; }
 .orbit-item { position: absolute; left: 50%; top: 50%; }
 .auth2-quote { position: absolute; bottom: 36px; left: 40px; right: 40px; color: var(--muted); font-size: 13.5px; text-align: center; }
 @media (max-width: 900px) { .auth2 { grid-template-columns: 1fr; } .auth2-side { display: none; } }
@@ -796,3 +796,50 @@ html[data-app-theme] .switcher-btn { box-shadow: 0 0 0 1px color-mix(in srgb, va
 .caret-r { vertical-align: -2px; }
 .link-arrow svg, a.muted svg { vertical-align: -2px; }
 .app-hero > .grow { flex: 1; min-width: 0; }
+
+/* ---------- Phase 13: onboarding store choice ---------- */
+.platform-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 26px; }
+.platform-card { flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); text-align: left; font-weight: 450; height: auto; }
+.platform-card:hover { border-color: rgba(124,108,255,0.55); background: rgba(124,108,255,0.06); box-shadow: 0 16px 40px -22px rgba(124,108,255,0.6); }
+.platform-card b { font-size: 15.5px; margin-top: 10px; }
+.platform-card .muted { font-size: 12.5px; }
+.platform-logos { display: flex; }
+.platform-logos .brand-logo + .brand-logo { margin-left: -10px; box-shadow: 0 0 0 3px var(--bg), 0 4px 12px -6px rgba(0,0,0,0.6); }
+.back-link { margin-top: 14px; color: var(--muted); font-size: 13px; }
+.pick-steps { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 18px 0 4px; }
+.pick-step { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 550; }
+.pick-step.on { border-color: rgba(124,108,255,0.6); color: var(--text); background: rgba(124,108,255,0.08); }
+.pick-step.done { color: var(--text); }
+.pick-step.done svg { color: var(--good); }
+.onboard-alt .sep { width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.rec-tile { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid rgba(124,108,255,0.3); background: linear-gradient(140deg, rgba(124,108,255,0.09), rgba(255,255,255,0.015) 70%); text-decoration: none; color: inherit; position: relative; }
+.rec-tile:hover { border-color: rgba(124,108,255,0.6); }
+.rec-tile .rec-arrow { margin-left: auto; color: var(--faint); flex-shrink: 0; }
+@media (max-width: 700px) { .platform-grid { grid-template-columns: 1fr; } }
+.connect-wrap { display: grid; gap: 14px; margin-top: 14px; align-items: start; }
+.connect-wrap.with-guide { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.field-name { font-weight: 550; }
+.field-hint { font-size: 11.5px; color: var(--faint); font-weight: 400; line-height: 1.45; }
+.guide { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(160deg, rgba(124,108,255,0.07), rgba(255,255,255,0.015) 60%); }
+.guide-steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; }
+.guide-steps li { counter-increment: s; position: relative; padding-left: 30px; }
+.guide-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 650; color: #c9c2ff; background: rgba(124,108,255,0.16); box-shadow: 0 0 0 1px rgba(124,108,255,0.3) inset; }
+.guide-gives { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+.guide-gives li { display: flex; gap: 7px; align-items: flex-start; }
+.guide-gives svg { color: var(--good); flex-shrink: 0; margin-top: 3px; }
+.guide-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.5; padding: 10px 12px; border-radius: 10px; color: #fde68a; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.22); }
+.guide-note svg { flex-shrink: 0; margin-top: 2px; }
+@media (max-width: 1000px) { .connect-wrap.with-guide { grid-template-columns: 1fr; } .guide { position: static; order: -1; } }
+.store-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.store-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 5px; border-radius: 99px; font-size: 12px; font-weight: 550; color: var(--text); text-decoration: none; background: rgba(0,0,0,0.28); border: 1px solid var(--border-strong); box-shadow: none; }
+.store-chip .brand-logo { border-radius: 50% !important; }
+.store-chip svg:last-child { color: var(--faint); }
+a.store-chip:hover { border-color: rgba(255,255,255,0.3); }
+.store-chip.add { padding: 0 11px; color: var(--muted); border-style: dashed; background: transparent; }
+.store-chip.add:hover { color: var(--text); border-color: rgba(124,108,255,0.6); }
+.store-add { overflow: hidden; margin-top: 12px; max-width: 560px; }
+.no-data { display: flex; gap: 14px; align-items: center; margin-top: 14px; flex-wrap: wrap; border-color: rgba(124,108,255,0.3); }
+.no-data .empty-icon { margin: 0; flex-shrink: 0; }
+.no-data .button { display: inline-flex; align-items: center; gap: 7px; }
+.no-data .brand-logo { border-radius: 5px !important; }

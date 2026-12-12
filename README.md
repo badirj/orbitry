@@ -6,6 +6,8 @@ Orbitry puts your whole app lifecycle in one place (store metrics, subscription 
 
 > Status: **early (Phase 1)**. Auth, workspaces, apps, encrypted connections, eight connectors (stores, ad networks, RevenueCat, AppsFlyer), unified daily metrics with ROAS/CAC, campaign performance, an audit log, scoped API keys and an MCP server. Campaign writes with approval gates and content publishing come next. See the [roadmap](docs/PLAN.md#8-yol-haritası).
 
+> **What works today, and what each part needs:** see [docs/FEATURES.md](docs/FEATURES.md).
+
 ## Why
 
 A small app team juggles App Store Connect, Play Console, RevenueCat, an MMP, Meta, Google and Apple Ads, TikTok and a social scheduler. Nobody sees *spend → install → trial → paid* on one screen, and agents can only reach one piece at a time. Orbitry normalizes everything into one metrics model and lets your agent read it, and later act on it with approval gates and budget caps.

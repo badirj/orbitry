@@ -1,6 +1,7 @@
 'use client';
 
 import { FlaskConical, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
 
 /**
  * Brand marks for connectors and agent clients. Logos are Simple Icons (CC0) in /public/logos,
@@ -50,7 +51,20 @@ export function BrandLogo({ id, size = 36 }: { id: string; size?: number }) {
 
 /** An app's store icon, or a gradient tile with its first letter. */
 export function AppIcon({ src, name, size = 32 }: { src?: string | null; name: string; size?: number }) {
-  if (src) return <img src={src} alt="" className="app-icon" style={{ width: size, height: size, borderRadius: size * 0.24 }} />;
+  // Store CDNs sometimes drop a request when many icons load at once: retry once, then show the monogram.
+  const [tries, setTries] = useState(0);
+  if (src && tries < 2)
+    return (
+      <img
+        key={tries}
+        src={src}
+        alt=""
+        referrerPolicy="no-referrer"
+        className="app-icon"
+        style={{ width: size, height: size, borderRadius: size * 0.24 }}
+        onError={() => setTimeout(() => setTries((t) => t + 1), tries ? 0 : 700)}
+      />
+    );
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return (
     <span
