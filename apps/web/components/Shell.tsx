@@ -12,6 +12,8 @@ import { LogOut, Menu, Search } from 'lucide-react';
 import { AppSwitcher } from './AppSwitcher';
 import { CommandPalette, NAV } from './CommandPalette';
 import { ToastProvider } from './Toast';
+import { SideExtras, UpgradeDialog } from './Plan';
+import { useBilling } from '@/lib/billing';
 
 export interface Me {
   user: { email: string; name: string | null } | null;
@@ -134,6 +136,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
           <AppSwitcher workspace={workspace?.name} />
           <nav className="nav-scroll">{nav('nav-pill')}</nav>
           <div className="spacer" />
+          <SideExtras path={path} />
           {me && (
             <UserCard me={me} onLogout={logout} />
           )}
@@ -181,6 +184,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
               <AppSwitcher workspace={workspace?.name} />
               <nav className="nav-scroll">{nav('drawer-pill')}</nav>
               <div className="spacer" />
+              <SideExtras path={path} />
               {me && (
                 <UserCard me={me} onLogout={logout} />
               )}
@@ -207,6 +211,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
         </button>
       </nav>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <UpgradeDialog />
     </ToastProvider>
   );
 }
@@ -223,13 +228,15 @@ function Skeleton() {
 
 function UserCard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const label = me.user?.name ?? me.user?.email ?? '';
+  const billing = useBilling();
+  const plan = billing?.cloud ? billing.plans.find((p) => p.id === billing.plan)?.name : null;
   return (
     <div className="me">
       <Link href="/settings/account" className="me-link" title="Account settings">
         <span className="avatar">{label.slice(0, 1).toUpperCase()}</span>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="ellipsis" style={{ color: 'var(--text)', fontWeight: 550 }}>{me.user?.name ?? 'Signed in'}</div>
-          <div className="ellipsis">{me.user?.email}</div>
+          <div className="ellipsis">{plan ? `${plan} plan` : me.user?.email}</div>
         </div>
       </Link>
       <button className="icon-btn" onClick={onLogout} aria-label="Sign out" title="Sign out">

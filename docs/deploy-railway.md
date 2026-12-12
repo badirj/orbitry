@@ -21,6 +21,19 @@ command (`node scripts/start.mjs`) and the health check (`/health`).
    | `ORBITRY_ALLOW_SIGNUP` | `false` until you want others to sign up. The first sign-up is always allowed: create your account right after the first deploy. |
    | `ANTHROPIC_API_KEY` | Optional, for the AI assistant. |
 
+   For the hosted service with sign-ups, plans and payments, also set:
+
+   | Variable | Value |
+   |---|---|
+   | `ORBITRY_CLOUD` | `true`: open sign-up, plan limits, and the product pages at `/site` and `/pricing`. |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud > APIs & Services > Credentials > OAuth client (Web application). Authorized redirect URI: `https://app.orbitry.co/auth/google/callback`. |
+   | `STRIPE_SECRET_KEY` | Stripe > Developers > API keys (start with the test-mode key). |
+   | `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_YEARLY`, `STRIPE_PRICE_STUDIO_MONTHLY`, `STRIPE_PRICE_STUDIO_YEARLY` | Create the products Pro and Studio with a monthly and a yearly price each, and paste the price ids (`price_...`). The prices shown on the site are in `packages/core/src/plans.ts`: keep them equal. |
+   | `STRIPE_WEBHOOK_SECRET` | Stripe > Developers > Webhooks > Add endpoint `https://app.orbitry.co/billing/stripe` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing secret (`whsec_...`). |
+   | `RESEND_API_KEY`, `ORBITRY_EMAIL_FROM` | resend.com: verify the orbitry.co domain (DNS records), create an API key. Sender, for example `Orbitry <hello@orbitry.co>`. |
+
+   Also turn on the Stripe customer portal (Settings > Billing > Customer portal) so people can change plan, card and cancel.
+
 4. **Add the domain.** In the service's Settings > Networking, generate a Railway domain to test, then add
    the custom domain `app.orbitry.co`. Railway shows a CNAME record: add it at the domain registrar.
    HTTPS is issued automatically. Point the marketing site (`orbitry.co`) wherever it is hosted.
@@ -31,7 +44,7 @@ command (`node scripts/start.mjs`) and the health check (`/health`).
 - Without `DATABASE_URL` the service would use the embedded PGlite database on the container's disk,
   which Railway erases on every deploy. Use Postgres in production (or mount a volume and set
   `ORBITRY_DATA_DIR` to a folder on it).
-- Webhooks (RevenueCat, Adapty, Custom source pushes) need the public URL, so they work only once the
+- Webhooks (RevenueCat, Adapty, Custom source pushes, Stripe) and Google sign-in need the public URL, so they work only once the
   domain is live.
 - Video templates need Chrome libraries: set the build argument `WITH_VIDEO=true` and `ORBITRY_VIDEO=remotion`.
 - To run the API and the dashboard as two services instead, start the API with

@@ -51,7 +51,7 @@ export interface StoreState {
 
 /** Listing changes worth telling someone about. Pure, exported for tests. */
 export function diffListing(prev: StoreState, next: StoreState) {
-  const out: { kind: 'version' | 'rating' | 'price' | 'name' | 'screenshots'; from: string | null; to: string | null }[] = [];
+  const out: { kind: 'version' | 'rating' | 'price' | 'name' | 'screenshots' | 'reviews'; from: string | null; to: string | null }[] = [];
   if (next.version && prev.version && next.version !== prev.version) out.push({ kind: 'version', from: prev.version, to: next.version });
   if (next.name !== prev.name) out.push({ kind: 'name', from: prev.name, to: next.name });
   if (next.price != null && prev.price != null && next.price !== prev.price) out.push({ kind: 'price', from: String(prev.price), to: String(next.price) });
@@ -59,6 +59,9 @@ export function diffListing(prev: StoreState, next: StoreState) {
     out.push({ kind: 'rating', from: prev.rating.toFixed(2), to: next.rating.toFixed(2) });
   if (prev.screenshotUrls.length && next.screenshotUrls.length && prev.screenshotUrls.join() !== next.screenshotUrls.join())
     out.push({ kind: 'screenshots', from: String(prev.screenshotUrls.length), to: String(next.screenshotUrls.length) });
+  // A day with far more new ratings than usual: a feature, a viral video or a rating prompt.
+  if (next.ratingCount != null && prev.ratingCount != null && next.ratingCount - prev.ratingCount >= Math.max(100, prev.ratingCount * 0.02))
+    out.push({ kind: 'reviews', from: String(prev.ratingCount), to: String(next.ratingCount) });
   return out;
 }
 

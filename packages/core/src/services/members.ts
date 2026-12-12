@@ -7,6 +7,7 @@ import { hashPassword, sha256, verifyPassword } from '../crypto';
 import { badRequest, conflict, forbidden, notFound, unauthorized } from '../errors';
 import { newId, randomString } from '../ids';
 import { auditService } from './audit';
+import { assertWithinPlan } from '../plans';
 
 const INVITE_DAYS = 7;
 
@@ -63,6 +64,7 @@ export function membersService(ctx: CoreContext) {
         .innerJoin(tables.users, eq(tables.users.id, tables.memberships.userId))
         .where(and(eq(tables.memberships.workspaceId, actor.workspaceId), eq(tables.users.email, input.email)));
       if (existing.length) throw conflict('This person is already a member');
+      await assertWithinPlan(ctx, actor.workspaceId, 'members');
       const token = `orbi_${randomString(40)}`;
       const id = newId('inv');
       await db.insert(tables.invites).values({
@@ -75,7 +77,27 @@ export function membersService(ctx: CoreContext) {
         expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
       });
       await audit.record(actor, 'member.invited', { type: 'invite', id }, { email: input.email, role: input.role });
-      return { id, email: input.email, role: input.role, token, acceptUrl: `/invite/${token}` };
+      const acceptUrl = `/invite/${token}`;
+      // Email the invite when a provider is set; the link is also returned to copy by hand.
+      let emailed = false;
+      if (ctx.mailer.delivers) {
+        const [[inviter], [space]] = await Promise.all([
+          db.select({ name: tables.users.name, email: tables.users.email }).from(tables.users).where(eq(tables.users.id, user.userId)),
+          db.select({ name: tables.workspaces.name }).from(tables.workspaces).where(eq(tables.workspaces.id, actor.workspaceId)),
+        ]);
+        try {
+          await ctx.mailer.send({
+            to: input.email,
+            subject: `${inviter?.name ?? inviter?.email ?? 'A teammate'} invited you to ${space?.name ?? 'their workspace'} on Orbitry`,
+            text: `${inviter?.name ?? inviter?.email ?? 'A teammate'} invited you to join ${space?.name ?? 'their workspace'} on Orbitry, where the team tracks its apps' growth.\n\nThe invite works for ${INVITE_DAYS} days.`,
+            action: { label: 'Accept the invite', url: `${ctx.appUrl}${acceptUrl}` },
+          });
+          emailed = true;
+        } catch (e) {
+          ctx.logger.warn('invite email failed', { error: (e as Error).message });
+        }
+      }
+      return { id, email: input.email, role: input.role, token, acceptUrl, emailed };
     },
 
     async revokeInvite(actor: Actor, inviteId: string) {

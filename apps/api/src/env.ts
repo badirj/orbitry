@@ -25,14 +25,34 @@ function secretKey(): string {
 
 export function loadEnv() {
   const port = Number(process.env.PORT ?? 4000);
+  const publicUrl = (process.env.ORBITRY_PUBLIC_URL || `http://localhost:${port}`).replace(/\/$/, '');
+  /** The hosted service (app.orbitry.co): open sign-up, plans and limits, the marketing pages. */
+  const cloud = bool(process.env.ORBITRY_CLOUD, false);
+  const e = process.env;
+  const prices = {
+    pro_month: e.STRIPE_PRICE_PRO_MONTHLY,
+    pro_year: e.STRIPE_PRICE_PRO_YEARLY,
+    studio_month: e.STRIPE_PRICE_STUDIO_MONTHLY,
+    studio_year: e.STRIPE_PRICE_STUDIO_YEARLY,
+  };
   return {
     port,
+    cloud,
+    /** Where the dashboard is opened. In development the dashboard runs on :3000 next to the API on :4000. */
+    appUrl: (e.ORBITRY_APP_URL || (publicUrl.endsWith(':4000') ? publicUrl.replace(/:4000$/, ':3000') : publicUrl)).replace(/\/$/, ''),
+    google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
+    billing:
+      e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET
+        ? { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET, prices: Object.fromEntries(Object.entries(prices).filter(([, v]) => v)) as Record<string, string> }
+        : null,
+    resend: e.RESEND_API_KEY ? { apiKey: e.RESEND_API_KEY, from: e.ORBITRY_EMAIL_FROM || 'Orbitry <hello@orbitry.co>' } : null,
     databaseUrl: process.env.DATABASE_URL || undefined,
     /** Embedded database folder when DATABASE_URL is empty (default ./.data/pglite). */
     dataDir: process.env.ORBITRY_DATA_DIR || undefined,
     secretKey: secretKey(),
-    publicUrl: process.env.ORBITRY_PUBLIC_URL || `http://localhost:${port}`,
-    allowSignup: bool(process.env.ORBITRY_ALLOW_SIGNUP, false),
+    publicUrl,
+    /** Anyone can sign up: on by default on the hosted service. */
+    allowSignup: bool(process.env.ORBITRY_ALLOW_SIGNUP, cloud),
     /** One-click demo sign-in. On by default in development, forced off in production. */
     demoLogin: process.env.NODE_ENV !== 'production' && bool(process.env.ORBITRY_DEMO_LOGIN, true),
     embeddedWorker: bool(process.env.ORBITRY_EMBEDDED_WORKER, true),

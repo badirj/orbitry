@@ -10,13 +10,13 @@ afterEach(async () => {
 describe('demo sign-in', () => {
   it('is off unless the server turns it on', async () => {
     t = await setup();
-    expect((await t.req('GET', '/v1/auth/options')).json).toEqual({ demoLogin: false });
+    expect((await t.req('GET', '/v1/auth/options')).json).toMatchObject({ demoLogin: false });
     expect((await t.req('POST', '/v1/auth/demo')).status).toBe(404);
   });
 
   it('signs in as one shared demo user and never creates a second', async () => {
     t = await setup({ demoLogin: true });
-    expect((await t.req('GET', '/v1/auth/options')).json).toEqual({ demoLogin: true });
+    expect((await t.req('GET', '/v1/auth/options')).json).toMatchObject({ demoLogin: true });
     const first = await t.req('POST', '/v1/auth/demo');
     expect(first.status).toBe(200);
     const me = (await t.req('GET', '/v1/me')).json;

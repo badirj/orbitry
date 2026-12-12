@@ -83,6 +83,12 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | App settings | Rename, or delete with typed confirmation. | Ready |
 | Getting started | A 9-step checklist on Home that tracks what is set up. | Ready |
 | Demo sign-in | One-click demo account. Development only; off in production. | Development only |
+| Market moves | A feed on Home: competitors' new ads, version updates, price, name and screenshot changes, rating spikes, and keyword climbs, drops and top-10 entries. Each row links to the app or competitor. | Ready (needs competitors or keywords) |
+| Sign-up and sign-in | Email and password, "Continue with Google", and password reset by email (one-time link, valid 60 minutes). | Google and email need keys |
+| Plans and billing | Free, Pro and Studio with limits on apps, data sources, teammates, competitors and visible market moves. Stripe Checkout to buy, the Stripe portal to change or cancel. Hitting a limit opens an upgrade dialog. Only in hosted mode: self-hosted has no plans or limits. | Needs Stripe keys |
+| Emails | Password resets and invites through Resend, in Orbitry's own template. Without a key they go to the server log. | Needs a Resend key |
+| Product pages | Landing page, pricing with a plan comparison, privacy policy and terms, changelog. | Ready (legal text needs review) |
+| Sidebar extras | What's new (with an unread count), Request a feature, Connect AI, and an upgrade card on the Free plan. | Ready |
 
 ## 3. Connectors
 
@@ -122,6 +128,7 @@ What Orbitry does today, what each part needs before it works on a real app, and
 
 - **Local:** `npm run dev` (API, worker and MCP on :4000) and `npm run dev:web` (dashboard on :3000). Data lives in an embedded Postgres (PGlite) under `apps/api/.data`.
 - **Railway (the hosted setup):** one service from the Dockerfile plus a Postgres database. See [deploy-railway.md](deploy-railway.md).
+- **Hosted service:** set `ORBITRY_CLOUD=true` for sign-ups, plans and the product pages, then the Google, Stripe and Resend keys. See [deploy-railway.md](deploy-railway.md).
 - **Server:** `docker compose up` runs it with Postgres. Set `ORBITRY_PUBLIC_URL` to the public https address; this also turns on secure cookies. Set `ORBITRY_SECRET_KEY` for encrypting keys, `ANTHROPIC_API_KEY` for the assistant, and a Slack webhook in Settings.
 - **Webhooks on a laptop:** run a tunnel (for example `cloudflared tunnel --url http://localhost:4000`) and set `ORBITRY_PUBLIC_URL` to the tunnel address before connecting RevenueCat.
 
@@ -129,7 +136,8 @@ What Orbitry does today, what each part needs before it works on a real app, and
 
 - Store revenue (proceeds) from App Store Connect and Google Play.
 - Google Play keyword ranks and Play listing change tracking.
-- Email for invites and alerts (Slack only).
-- One-click OAuth sign-in for Google, Meta and TikTok. Today you paste tokens and follow the guide in each form.
+- Email alerts and the weekly report by email (Slack only today; invites and password resets do send email).
+- Closing an account yourself: today it is by email request, as the terms say.
+- One-click OAuth connection for Google Ads, Meta and TikTok (signing in to Orbitry with Google works). Today you paste tokens and follow the guide in each form.
 - A test run of each connector against a real account (see "About testing" above). The Phase 15 connectors were built from each platform's API documentation and tested against recorded responses only.
 - Own connectors for ironSource (LevelPlay), Mintegral, Moloco, Singular and Superwall: their API documentation could not be read to confirm the formats. Use the Custom source for them today.

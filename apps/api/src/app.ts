@@ -1,4 +1,4 @@
-import { AppError, hasScope, type Actor, type Core, type SessionInfo } from '@orbitry/core';
+import { AppError, hasScope, PLANS, type Actor, type Core, type SessionInfo } from '@orbitry/core';
 import { handleMcpRequest } from '@orbitry/mcp';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -125,7 +125,55 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.json({ userId: res.userId });
   });
 
-  app.get('/v1/auth/options', (c) => c.json({ demoLogin: core.ctx.demoLogin }));
+  app.get('/v1/auth/options', (c) =>
+    c.json({ demoLogin: core.ctx.demoLogin, google: Boolean(core.ctx.google), signup: core.ctx.allowSignup, cloud: core.ctx.cloud, billing: Boolean(core.ctx.billing) }),
+  );
+
+  // Public: the plans of the hosted service, for the pricing page.
+  app.get('/v1/plans', (c) => c.json({ data: PLANS, cloud: core.ctx.cloud }));
+
+  // "Continue with Google": out to Google with a state cookie, back through the callback.
+  const OAUTH_STATE = 'orbitry_oauth_state';
+  app.get('/auth/google', (c) => {
+    if (!core.ctx.google) return c.redirect(`${core.ctx.appUrl}/login?error=google_off`);
+    const state = crypto.randomUUID();
+    setCookie(c, OAUTH_STATE, state, { httpOnly: true, sameSite: 'Lax', secure: opts.secureCookies ?? false, path: '/', maxAge: 600 });
+    return c.redirect(core.auth.googleAuthUrl(state));
+  });
+  app.get('/auth/google/callback', async (c) => {
+    const back = (error: string) => c.redirect(`${core.ctx.appUrl}/login?error=${encodeURIComponent(error)}`);
+    const state = getCookie(c, OAUTH_STATE);
+    deleteCookie(c, OAUTH_STATE, { path: '/' });
+    if (c.req.query('error')) return back('Google sign-in was cancelled');
+    const code = c.req.query('code');
+    if (!code || !state || state !== c.req.query('state')) return back('The sign-in took too long or came from another tab. Try again.');
+    if (!loginLimiter(`ip:${clientIp(c)}`)) return back('Too many sign-in attempts. Try again in 15 minutes.');
+    try {
+      const res = await core.auth.googleCallback(code);
+      setSession(c, res.token, res.expiresAt);
+      return c.redirect(`${core.ctx.appUrl}${res.created ? '/welcome' : '/'}`);
+    } catch (e) {
+      return back(e instanceof AppError ? e.message : 'Google sign-in failed');
+    }
+  });
+
+  app.post('/v1/auth/forgot', async (c) => {
+    const body = (await c.req.json()) as { email?: unknown };
+    const email = typeof body.email === 'string' ? body.email.toLowerCase() : '';
+    if (!loginLimiter(`ip:${clientIp(c)}`) || !loginLimiter(`reset:${email}`)) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many attempts. Try again in 15 minutes.' } }, 429);
+    }
+    return c.json(await core.auth.requestPasswordReset(body));
+  });
+  app.post('/v1/auth/reset', async (c) => {
+    if (!loginLimiter(`ip:${clientIp(c)}`)) return c.json({ error: { code: 'rate_limited', message: 'Too many attempts. Try again later.' } }, 429);
+    const res = await core.auth.resetPassword(await c.req.json());
+    setSession(c, res.token, res.expiresAt);
+    return c.json({ userId: res.userId });
+  });
+
+  // Stripe subscription events (signed; the raw body is needed for the signature).
+  app.post('/billing/stripe', async (c) => c.json(await core.billing.handleWebhook(await c.req.text(), c.req.header('stripe-signature'))));
   app.post('/v1/auth/demo', async (c) => {
     if (!core.ctx.demoLogin) return c.json({ error: { code: 'not_found', message: 'Not found' } }, 404);
     const res = await core.auth.demo();
@@ -439,6 +487,12 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     c.json(await core.webhooks.importFile(c.get('actor'), c.req.param('id'), await c.req.text())),
   );
   api.get('/setup', async (c) => c.json(await core.setup.status(c.get('actor'))));
+  api.get('/billing', async (c) => c.json(await core.billing.overview(c.get('actor'))));
+  api.post('/billing/checkout', async (c) => c.json(await core.billing.checkout(c.get('actor'), await c.req.json())));
+  api.post('/billing/portal', async (c) => c.json(await core.billing.portal(c.get('actor'))));
+  api.get('/moves', async (c) =>
+    c.json(await core.moves.list(c.get('actor'), { days: c.req.query('days') ? Number(c.req.query('days')) : undefined, limit: c.req.query('limit') ? Number(c.req.query('limit')) : undefined })),
+  );
   api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'), 14, c.req.query('appId') || undefined)));
   api.get('/calendar', async (c) =>
     c.json(await core.calendar.view(c.get('actor'), { from: c.req.query('from') ?? '', to: c.req.query('to') ?? '', appId: c.req.query('appId') })),

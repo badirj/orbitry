@@ -19,6 +19,8 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name'),
   passwordHash: text('password_hash').notNull(),
+  /** Google account id (OpenID 'sub') once the user signs in with Google. */
+  googleSub: text('google_sub').unique(),
   createdAt: createdAt(),
 });
 
@@ -39,8 +41,33 @@ export const sessions = pgTable(
 export const workspaces = pgTable('workspaces', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** Billing plan. Plans only limit anything on the hosted service (ORBITRY_CLOUD). */
+  plan: text('plan', { enum: ['free', 'pro', 'studio'] }).notNull().default('free'),
+  /** Stripe subscription status: active, trialing, past_due, canceled... */
+  billingStatus: text('billing_status'),
+  billingInterval: text('billing_interval', { enum: ['month', 'year'] }),
+  stripeCustomerId: text('stripe_customer_id').unique(),
+  stripeSubscriptionId: text('stripe_subscription_id'),
+  /** When the paid period ends (renews, or ends if cancelled). */
+  planRenewsAt: timestamp('plan_renews_at', { withTimezone: true }),
+  planCancelsAtPeriodEnd: boolean('plan_cancels_at_period_end').notNull().default(false),
   createdAt: createdAt(),
 });
+
+/** One-time password reset links. The raw token only lives in the email. */
+export const passwordResets = pgTable(
+  'password_resets',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('password_resets_user_idx').on(t.userId)],
+);
 
 export const memberships = pgTable(
   'memberships',
@@ -744,7 +771,7 @@ export const storeEvents = pgTable(
     iosAppStoreId: text('ios_app_store_id').notNull(),
     country: text('country').notNull(),
     appName: text('app_name').notNull(),
-    kind: text('kind', { enum: ['version', 'rating', 'price', 'name', 'screenshots'] }).notNull(),
+    kind: text('kind', { enum: ['version', 'rating', 'price', 'name', 'screenshots', 'reviews'] }).notNull(),
     fromValue: text('from_value'),
     toValue: text('to_value'),
     detail: text('detail'),

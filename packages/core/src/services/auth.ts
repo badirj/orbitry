@@ -8,6 +8,7 @@ import { badRequest, conflict, forbidden, unauthorized } from '../errors';
 import { newId, randomString } from '../ids';
 
 const SESSION_DAYS = 30;
+const RESET_MINUTES = 60;
 
 export const signupInput = z.object({
   email: z.email().transform((s) => s.toLowerCase()),
@@ -31,6 +32,8 @@ export const DEMO_EMAIL = 'demo@example.com';
 
 export function authService(ctx: CoreContext) {
   const { db } = ctx;
+
+  const googleRedirectUri = () => `${ctx.publicUrl.replace(/\/$/, '')}/auth/google/callback`;
 
   async function createSession(userId: string) {
     const token = `orbs_${randomString(40)}`;
@@ -92,6 +95,95 @@ export function authService(ctx: CoreContext) {
         [user] = await db.select().from(tables.users).where(eq(tables.users.id, userId));
       }
       return { userId: user!.id, ...(await createSession(user!.id)) };
+    },
+
+    /** Where "Continue with Google" sends the browser. `state` is checked again on the way back. */
+    googleAuthUrl(state: string) {
+      if (!ctx.google) throw badRequest('Google sign-in is not set up on this server');
+      const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      url.searchParams.set('client_id', ctx.google.clientId);
+      url.searchParams.set('redirect_uri', googleRedirectUri());
+      url.searchParams.set('response_type', 'code');
+      url.searchParams.set('scope', 'openid email profile');
+      url.searchParams.set('state', state);
+      url.searchParams.set('prompt', 'select_account');
+      return url.toString();
+    },
+
+    /**
+     * Finish Google sign-in: trade the code for the profile, then sign in the matching account,
+     * link it by verified email, or create one (when sign-ups are open).
+     */
+    async googleCallback(code: string) {
+      if (!ctx.google) throw badRequest('Google sign-in is not set up on this server');
+      const tokenRes = await ctx.fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: ctx.google.clientId,
+          client_secret: ctx.google.clientSecret,
+          redirect_uri: googleRedirectUri(),
+          grant_type: 'authorization_code',
+        }),
+      });
+      const tokens = (await tokenRes.json().catch(() => null)) as { access_token?: string; error?: string } | null;
+      if (!tokenRes.ok || !tokens?.access_token) throw unauthorized(`Google sign-in failed${tokens?.error ? ` (${tokens.error})` : ''}`);
+      const infoRes = await ctx.fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${tokens.access_token}` } });
+      const info = (await infoRes.json().catch(() => null)) as { sub?: string; email?: string; email_verified?: boolean; name?: string } | null;
+      if (!infoRes.ok || !info?.sub || !info.email) throw unauthorized('Google did not share the account email');
+      if (!info.email_verified) throw unauthorized('Verify this email with Google first');
+      const email = info.email.toLowerCase();
+
+      let [user] = await db.select().from(tables.users).where(eq(tables.users.googleSub, info.sub));
+      if (!user) {
+        [user] = await db.select().from(tables.users).where(eq(tables.users.email, email));
+        if (user) await db.update(tables.users).set({ googleSub: info.sub, name: user.name ?? info.name ?? null }).where(eq(tables.users.id, user.id));
+      }
+      let created = false;
+      if (!user) {
+        const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(tables.users);
+        if (n > 0 && !ctx.allowSignup) throw forbidden('Sign-ups are closed on this instance: ask for an invite');
+        const userId = newId('usr');
+        const workspaceId = newId('ws');
+        const first = info.name?.split(' ')[0];
+        await db.transaction(async (tx) => {
+          // No password: this account signs in with Google until a reset sets one.
+          await tx.insert(tables.users).values({ id: userId, email, name: info.name ?? null, googleSub: info.sub, passwordHash: await hashPassword(randomString(32)) });
+          await tx.insert(tables.workspaces).values({ id: workspaceId, name: first ? `${first}'s studio` : 'My workspace' });
+          await tx.insert(tables.memberships).values({ workspaceId, userId, role: 'owner' });
+        });
+        [user] = await db.select().from(tables.users).where(eq(tables.users.id, userId));
+        created = true;
+      }
+      return { userId: user!.id, created, ...(await createSession(user!.id)) };
+    },
+
+    /** Email a reset link. Answers the same whether or not the account exists. */
+    async requestPasswordReset(raw: unknown) {
+      const { email } = z.object({ email: z.email().transform((s) => s.toLowerCase()) }).parse(raw);
+      const [user] = await db.select().from(tables.users).where(eq(tables.users.email, email));
+      if (!user || user.email === DEMO_EMAIL) return { sent: true };
+      const token = `orbr_${randomString(40)}`;
+      await db.insert(tables.passwordResets).values({ id: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) });
+      await ctx.mailer.send({
+        to: user.email,
+        subject: 'Reset your Orbitry password',
+        text: `Someone (hopefully you) asked to reset the password of your Orbitry account.\n\nThe link works once, for ${RESET_MINUTES} minutes. If you did not ask, ignore this email: your password stays the same.`,
+        action: { label: 'Choose a new password', url: `${ctx.appUrl}/reset-password?token=${token}` },
+      });
+      return { sent: true };
+    },
+
+    /** Set a new password from a reset link; signs out every other session. */
+    async resetPassword(raw: unknown) {
+      const input = z.object({ token: z.string().min(10), password: z.string().min(8, 'Password must be at least 8 characters') }).parse(raw);
+      const [row] = await db.select().from(tables.passwordResets).where(eq(tables.passwordResets.id, sha256(input.token)));
+      if (!row || row.usedAt || row.expiresAt < new Date()) throw badRequest('This reset link has expired or was already used: ask for a new one');
+      await db.update(tables.passwordResets).set({ usedAt: new Date() }).where(eq(tables.passwordResets.id, row.id));
+      await db.update(tables.users).set({ passwordHash: await hashPassword(input.password) }).where(eq(tables.users.id, row.userId));
+      await db.delete(tables.sessions).where(eq(tables.sessions.userId, row.userId));
+      return { userId: row.userId, ...(await createSession(row.userId)) };
     },
 
     async logout(token: string) {

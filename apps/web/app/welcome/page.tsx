@@ -1,5 +1,6 @@
 'use client';
 
+import { UpgradeDialog } from '@/components/Plan';
 import { OrbitryLogo } from '@/components/Brand';
 import { ArrowLeft, ArrowRight, Bot, Check, Loader2, Sparkles, Star } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -30,6 +31,7 @@ export default function Welcome() {
 
   return (
     <div className="onboard">
+      <UpgradeDialog />
       <div className="onboard-top">
         <Link href="/" aria-label="Orbitry home">
           <OrbitryLogo size={28} />

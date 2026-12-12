@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'forbidden'
   | 'not_found'
   | 'conflict'
+  | 'plan_limit'
   | 'upstream_error';
 
 const STATUS: Record<ErrorCode, number> = {
@@ -12,6 +13,7 @@ const STATUS: Record<ErrorCode, number> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  plan_limit: 402,
   upstream_error: 502,
 };
 
@@ -33,3 +35,5 @@ export const unauthorized = (msg = 'Authentication required') => new AppError('u
 export const forbidden = (msg = 'Not allowed') => new AppError('forbidden', msg);
 export const notFound = (what: string) => new AppError('not_found', `${what} not found`);
 export const conflict = (msg: string) => new AppError('conflict', msg);
+/** The workspace's plan does not include this; details.limit names what ran out. */
+export const planLimit = (msg: string, details?: unknown) => new AppError('plan_limit', msg, details);

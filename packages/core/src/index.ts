@@ -18,6 +18,9 @@ import { asoService } from './services/aso';
 import { insightsService } from './services/insights';
 import { goalsService } from './services/goals';
 import { setupService } from './services/setup';
+import { billingService, type StripeBillingConfig } from './services/billing';
+import { movesService } from './services/moves';
+import { logMailer, type Mailer } from './email';
 import type { AiProvider } from './ai';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
@@ -49,6 +52,10 @@ export { difficultyOf, diffListing } from './services/aso';
 export { parsePlayPage, playPackageOf } from './services/competitors';
 export { anomaly, weekStart } from './services/insights';
 export { GOAL_METRICS, monthOf, project } from './services/goals';
+export { PLANS, planById, type Plan, type PlanId } from './plans';
+export { verifyStripeSignature, type StripeBillingConfig } from './services/billing';
+export { logMailer, memoryMailer, resendMailer, renderEmail, type Mailer, type EmailMessage } from './email';
+export { rankMoves } from './services/moves';
 export * from './guardrails';
 export { consoleLogger, silentLogger, type CoreContext } from './context';
 export { GROUP_BY, addDays, today, writeMetricPoints, type MetricsQuery, type MetricsRow } from './services/metrics';
@@ -71,6 +78,13 @@ export interface CoreOptions {
   allowPrivateHosts?: boolean;
   /** Model for the assistant (captions, reply drafts). Null or missing: AI features off. */
   ai?: AiProvider | null;
+  /** Dashboard address for links and redirects. Default: publicUrl. */
+  appUrl?: string;
+  /** The hosted service: open sign-up, plans and limits. */
+  cloud?: boolean;
+  mailer?: Mailer;
+  billing?: StripeBillingConfig | null;
+  google?: { clientId: string; clientSecret: string } | null;
 }
 
 export function createCore(opts: CoreOptions) {
@@ -88,6 +102,11 @@ export function createCore(opts: CoreOptions) {
     maxUploadBytes: opts.maxUploadBytes ?? 256 * 1024 * 1024,
     videoRenderer: opts.videoRenderer ?? null,
     ai: opts.ai ?? null,
+    appUrl: (opts.appUrl ?? opts.publicUrl ?? 'http://localhost:4000').replace(/\/$/, ''),
+    cloud: opts.cloud ?? false,
+    mailer: opts.mailer ?? logMailer(opts.logger ?? consoleLogger),
+    billing: opts.billing ?? null,
+    google: opts.google ?? null,
   };
   return {
     ctx,
@@ -119,6 +138,8 @@ export function createCore(opts: CoreOptions) {
     insights: insightsService(ctx),
     goals: goalsService(ctx),
     setup: setupService(ctx),
+    billing: billingService(ctx),
+    moves: movesService(ctx),
   };
 }
 

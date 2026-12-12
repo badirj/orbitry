@@ -7,6 +7,7 @@ import type { CoreContext } from '../context';
 import { AppError, badRequest, notFound } from '../errors';
 import { newId } from '../ids';
 import { auditService } from './audit';
+import { assertWithinPlan } from '../plans';
 import { connectorSource } from '@orbitry/registry';
 
 export const connectionInput = z.object({
@@ -113,6 +114,7 @@ export function connectionsService(ctx: CoreContext) {
       requireScope(actor, 'connections:write');
       const input = connectionInput.parse(raw);
       const connector = connectorOf(input.provider);
+      if (input.provider !== 'sandbox') await assertWithinPlan(ctx, actor.workspaceId, 'connections');
 
       if (connector.scope === 'app' && !input.appId) throw badRequest(`${connector.name} connections need an appId`);
       if (input.appId) {

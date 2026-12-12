@@ -1,7 +1,8 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { Building2, KeyRound, MonitorSmartphone, UserRound } from 'lucide-react';
+import { ArrowRight, Building2, CreditCard, KeyRound, MonitorSmartphone, UserRound } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Shell, type Me } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
@@ -51,6 +52,14 @@ function Account({ me }: { me: Me }) {
     <>
       <h1>Account</h1>
       <p className="muted">Your profile, password and workspace.</p>
+      <Link href="/settings/billing" className="card billing-link">
+        <CreditCard size={16} />
+        <span className="grow">
+          <b>Plan and billing</b>
+          <span className="muted"> · your plan, what you use, invoices</span>
+        </span>
+        <ArrowRight size={14} className="muted" />
+      </Link>
 
       <div className="settings-stack">
         <Section icon={UserRound} title="Profile" body="How you appear to your team and in the audit log.">

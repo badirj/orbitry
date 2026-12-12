@@ -5,6 +5,8 @@ import type { SecretBox } from './crypto';
 import type { Storage } from './storage';
 import type { AiProvider } from './ai';
 import type { VideoRenderer } from './video';
+import type { Mailer } from './email';
+import type { StripeBillingConfig } from './services/billing';
 
 export interface CoreContext {
   db: Database;
@@ -25,6 +27,15 @@ export interface CoreContext {
   videoRenderer: VideoRenderer | null;
   /** The assistant's model (null: AI features off). */
   ai: AiProvider | null;
+  /** Where people open the dashboard (links in emails, redirects after sign-in). */
+  appUrl: string;
+  /** The hosted service: open sign-up, plans and their limits. Self-hosted: false. */
+  cloud: boolean;
+  mailer: Mailer;
+  /** Stripe subscriptions (null: no billing on this server). */
+  billing: StripeBillingConfig | null;
+  /** "Continue with Google" (null: off). */
+  google: { clientId: string; clientSecret: string } | null;
 }
 
 export const consoleLogger: Logger = {

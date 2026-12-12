@@ -9,6 +9,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Pages that work signed out: a 401 there is expected, not a reason to redirect. */
+const PUBLIC_PAGES = /^\/(login|forgot-password|reset-password|invite|site|pricing|privacy|terms)(\/|$)/;
+
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     method: init.method ?? 'GET',
@@ -19,11 +22,16 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     credentials: 'same-origin',
   });
-  if (res.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-    window.location.href = '/login';
+  if (res.status === 401 && typeof window !== 'undefined' && !PUBLIC_PAGES.test(window.location.pathname)) {
+    // Signed-out visitors at the root see the product page (hosted service) or the sign-in.
+    window.location.href = window.location.pathname === '/' ? '/site' : '/login';
   }
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => null);
+  if (res.status === 402 && typeof window !== 'undefined') {
+    // A plan limit: the shell shows the upgrade dialog.
+    window.dispatchEvent(new CustomEvent('orbitry:upgrade', { detail: { message: json?.error?.message, ...json?.error?.details } }));
+  }
   if (!res.ok) throw new ApiError(res.status, json?.error?.message ?? `Request failed (${res.status})`);
   return json as T;
 }

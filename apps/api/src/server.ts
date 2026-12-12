@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server';
-import { aiFromEnv, createCore, loadRegistry, type VideoRenderer } from '@orbitry/core';
+import { aiFromEnv, consoleLogger, createCore, loadRegistry, resendMailer, type VideoRenderer } from '@orbitry/core';
 import { createDb } from '@orbitry/db';
 import { startScheduler } from '@orbitry/worker';
 import { createApp } from './app';
@@ -27,7 +27,13 @@ const core = createCore({
   allowPrivateHosts: env.allowPrivateHosts,
   registry: await loadRegistry(env.connectors),
   ai: aiFromEnv(),
+  appUrl: env.appUrl,
+  cloud: env.cloud,
+  google: env.google,
+  billing: env.billing,
+  mailer: env.resend ? resendMailer({ ...env.resend, logger: consoleLogger }) : undefined,
 });
+if (env.cloud) console.log(`[orbitry] hosted mode: sign-up ${env.allowSignup ? 'open' : 'closed'}, billing ${env.billing ? 'on' : 'off'}, email ${env.resend ? 'on' : 'log only'}`);
 if (core.ctx.ai) console.log(`[orbitry] AI assistant on (${core.ctx.ai.model})`);
 
 const app = createApp(core, { secureCookies: env.publicUrl.startsWith('https://') });

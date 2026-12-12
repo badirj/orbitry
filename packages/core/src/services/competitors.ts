@@ -8,6 +8,7 @@ import { badRequest, notFound } from '../errors';
 import { newId } from '../ids';
 import { loadConnection } from './actions';
 import { auditService } from './audit';
+import { assertWithinPlan } from '../plans';
 
 /** Ad libraries change slowly and rate-limit hard: twice a day is plenty. */
 const SCAN_EVERY_MS = 12 * 60 * 60_000;
@@ -363,6 +364,7 @@ export function competitorsService(ctx: CoreContext) {
 
     async create(actor: Actor, raw: z.input<typeof competitorInput>) {
       requireScope(actor, 'intel:write');
+      await assertWithinPlan(ctx, actor.workspaceId, 'competitors');
       const input = competitorInput.parse(raw);
       await checkApp(actor, input.appId);
       if (input.iosAppStoreId) {

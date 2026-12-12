@@ -6,6 +6,7 @@ import type { CoreContext } from '../context';
 import { notFound } from '../errors';
 import { newId } from '../ids';
 import { auditService } from './audit';
+import { assertWithinPlan } from '../plans';
 
 export const appInput = z.object({
   name: z.string().trim().min(1).max(100),
@@ -56,6 +57,7 @@ export function appsService(ctx: CoreContext) {
     async create(actor: Actor, raw: unknown): Promise<App> {
       requireScope(actor, 'apps:write');
       const input = appInput.parse(raw);
+      await assertWithinPlan(ctx, actor.workspaceId, 'apps');
       const [app] = await db
         .insert(tables.apps)
         .values({ id: newId('app'), workspaceId: actor.workspaceId, ...input })
