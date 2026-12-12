@@ -77,7 +77,7 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'File is too large' } }, 413),
   });
   // Media uploads get their own (larger) limit; everything else stays small.
-  app.use('*', (c, next) => (c.req.method === 'POST' && c.req.path === '/v1/assets' ? uploads(c, next) : smallBodies(c, next)));
+  app.use('*', (c, next) => (c.req.method === 'POST' && (c.req.path === '/v1/assets' || /^\/v1\/connections\/[^/]+\/import$/.test(c.req.path)) ? uploads(c, next) : smallBodies(c, next)));
   // CSRF guard for cookie sessions (see CLIENT_HEADER).
   app.use('/v1/*', async (c, next) => {
     const safe = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS';
@@ -164,7 +164,8 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     const body = z.object({ ingestKey: z.string(), slug: z.string().max(60), platform: z.enum(['ios', 'android']) }).parse(await c.req.json());
     return c.json(await core.attribution.resolve(body.ingestKey, body.slug, body.platform));
   });
-  app.post('/.well-known/skadnetwork/report-attribution/', async (c) => {
+  // Behind the dashboard proxy the trailing slash is dropped, so both spellings are served.
+  app.on('POST', ['/.well-known/skadnetwork/report-attribution/', '/.well-known/skadnetwork/report-attribution'], async (c) => {
     // Apple retries anything but 200 for days: acknowledge even what we cannot use.
     if (!publicLimiter(`skan:${clientIp(c)}`)) return c.body(null, 429);
     const body = await c.req.json().catch(() => null);
@@ -434,6 +435,9 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/apps/:id/installs', async (c) => c.json({ data: await core.attribution.installs(c.get('actor'), c.req.param('id')) }));
 
   // Home and calendar
+  api.post('/connections/:id/import', async (c) =>
+    c.json(await core.webhooks.importFile(c.get('actor'), c.req.param('id'), await c.req.text())),
+  );
   api.get('/setup', async (c) => c.json(await core.setup.status(c.get('actor'))));
   api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'), 14, c.req.query('appId') || undefined)));
   api.get('/calendar', async (c) =>

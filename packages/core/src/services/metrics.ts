@@ -215,6 +215,9 @@ export function metricsService(ctx: CoreContext) {
         'renewals',
         'refunds',
         'revenue',
+        'ad_revenue',
+        'ad_impressions',
+        'redownloads',
         'mrr',
         'active_subscriptions',
         'active_trials',
@@ -231,7 +234,8 @@ export function metricsService(ctx: CoreContext) {
       const derive = (x: Record<string, number>) => {
         const paid = (x.new_subscriptions ?? 0) + (x.trial_conversions ?? 0);
         return {
-          roas: ratio(x.revenue, x.spend),
+          // Ads shown in the app earn money too: ROAS counts both kinds of revenue.
+          roas: x.revenue !== undefined || x.ad_revenue !== undefined ? ratio((x.revenue ?? 0) + (x.ad_revenue ?? 0), x.spend) : null,
           cac: paid ? ratio(x.spend, paid) : null,
           trial_to_paid: ratio(x.trial_conversions, x.trials_started),
         };

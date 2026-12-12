@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-applovin-ads",
+  "version": "0.1.0",
+  "description": "AppLovin (Axon) Ads connector for Orbitry: UA spend, installs and campaigns (Reporting API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

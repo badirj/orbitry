@@ -20,7 +20,10 @@ const config: NextConfig = {
     ];
   },
   async rewrites() {
-    return [{ source: '/api/:path*', destination: `${api}/:path*` }];
+    // Public API paths are also served at the root, so one domain can be ORBITRY_PUBLIC_URL:
+    // webhook URLs, tracking links, the SDK, MCP and the app-link files then need no /api prefix.
+    const passthrough = ['/webhooks/:path*', '/l/:path*', '/media/:path*', '/sdk/:path*', '/mcp', '/health', '/.well-known/:path*'];
+    return [{ source: '/api/:path*', destination: `${api}/:path*` }, ...passthrough.map((source) => ({ source, destination: `${api}${source}` }))];
   },
 };
 

@@ -49,6 +49,10 @@ export const METRICS = {
   revenue: def('revenue', 'flow', 'usd', 'Gross revenue in USD, net of refunds'),
   refund_amount: def('refund_amount', 'flow', 'usd', 'Refunded amount in USD'),
 
+  // Ad monetization (AppLovin MAX, AdMob): money the app earns by showing ads
+  ad_revenue: def('ad_revenue', 'flow', 'usd', 'Estimated ad revenue earned by the app, in USD'),
+  ad_impressions: def('ad_impressions', 'flow', 'count', 'Ads shown inside the app (not ads bought)'),
+
   // Snapshots
   mrr: def('mrr', 'gauge', 'usd', 'Monthly recurring revenue'),
   active_subscriptions: def('active_subscriptions', 'gauge', 'count', 'Active paid subscriptions'),

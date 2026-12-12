@@ -944,3 +944,14 @@ button.danger:hover:not(:disabled) { background: rgba(248,113,113,0.22); }
   .mg-kpis { grid-template-columns: repeat(2, 1fr); }
   .locked-grid { grid-template-columns: 1fr; }
 }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.custom-import { margin-top: 12px; }
+.dropzone { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border: 1.5px dashed rgba(255,255,255,0.16); border-radius: 12px; cursor: pointer; font-size: 13px; transition: border-color 0.15s, background 0.15s; color: var(--text); }
+.dropzone:hover, .dropzone.over { border-color: rgba(139,123,255,0.6); background: rgba(139,123,255,0.06); }
+.custom-help pre { background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 12px; overflow-x: auto; white-space: pre; }
+.custom-help p { font-size: 12.5px; }
+.other-source { display: flex; align-items: center; gap: 14px; padding: 14px 16px; text-decoration: none; color: var(--text); border-style: dashed; transition: border-color 0.15s, background 0.15s; }
+.other-source:hover { border-color: rgba(139,123,255,0.45); background: rgba(139,123,255,0.05); }
+.other-source > .grow { flex: 1; min-width: 0; }
+.other-source b { font-size: 13.5px; }
+.other-source p { margin: 2px 0 0; font-size: 12.5px; }

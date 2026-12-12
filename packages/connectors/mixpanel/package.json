@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-mixpanel",
+  "version": "0.1.0",
+  "description": "Mixpanel connector for Orbitry: daily active users, new users and sessions (Query API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

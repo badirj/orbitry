@@ -20,6 +20,16 @@ import { ga4 } from '@orbitry/connector-ga4';
 import { sandbox } from '@orbitry/connector-sandbox';
 import { metaAdLibrary } from '@orbitry/connector-meta-ad-library';
 import { tiktokAdLibrary } from '@orbitry/connector-tiktok-ad-library';
+import { applovinMax } from '@orbitry/connector-applovin-max';
+import { applovinAds } from '@orbitry/connector-applovin-ads';
+import { admob } from '@orbitry/connector-admob';
+import { unityAds } from '@orbitry/connector-unity-ads';
+import { snapchatAds } from '@orbitry/connector-snapchat-ads';
+import { adapty } from '@orbitry/connector-adapty';
+import { mixpanel } from '@orbitry/connector-mixpanel';
+import { stripe } from '@orbitry/connector-stripe';
+import { hardal } from '@orbitry/connector-hardal';
+import { custom } from '@orbitry/connector-custom';
 
 export type ConnectorRegistry = ReadonlyMap<string, AnyConnector>;
 
@@ -53,6 +63,16 @@ export const builtinConnectors: AnyConnector[] = [
   sandbox as unknown as AnyConnector,
   metaAdLibrary as unknown as AnyConnector,
   tiktokAdLibrary as unknown as AnyConnector,
+  applovinMax as unknown as AnyConnector,
+  applovinAds as unknown as AnyConnector,
+  admob as unknown as AnyConnector,
+  unityAds as unknown as AnyConnector,
+  snapchatAds as unknown as AnyConnector,
+  adapty as unknown as AnyConnector,
+  mixpanel as unknown as AnyConnector,
+  stripe as unknown as AnyConnector,
+  hardal as unknown as AnyConnector,
+  custom as unknown as AnyConnector,
 ];
 
 export const defaultRegistry = createRegistry(builtinConnectors);

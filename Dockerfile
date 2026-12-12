@@ -31,6 +31,16 @@ COPY packages/connectors/tiktok-ad-library/package.json packages/connectors/tikt
 COPY packages/connectors/tiktok-ads/package.json packages/connectors/tiktok-ads/
 COPY packages/connectors/tiktok-content/package.json packages/connectors/tiktok-content/
 COPY packages/connectors/youtube/package.json packages/connectors/youtube/
+COPY packages/connectors/applovin-max/package.json packages/connectors/applovin-max/
+COPY packages/connectors/applovin-ads/package.json packages/connectors/applovin-ads/
+COPY packages/connectors/admob/package.json packages/connectors/admob/
+COPY packages/connectors/unity-ads/package.json packages/connectors/unity-ads/
+COPY packages/connectors/snapchat-ads/package.json packages/connectors/snapchat-ads/
+COPY packages/connectors/adapty/package.json packages/connectors/adapty/
+COPY packages/connectors/mixpanel/package.json packages/connectors/mixpanel/
+COPY packages/connectors/stripe/package.json packages/connectors/stripe/
+COPY packages/connectors/hardal/package.json packages/connectors/hardal/
+COPY packages/connectors/custom/package.json packages/connectors/custom/
 RUN npm ci
 
 FROM deps AS build

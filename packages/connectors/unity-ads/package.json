@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-unity-ads",
+  "version": "0.1.0",
+  "description": "Unity Ads connector for Orbitry: UA spend, installs and campaigns (Advertising Statistics API v2).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

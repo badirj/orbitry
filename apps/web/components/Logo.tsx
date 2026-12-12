@@ -1,13 +1,13 @@
 'use client';
 
-import { FlaskConical, type LucideIcon } from 'lucide-react';
+import { FileUp, FlaskConical, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 
 /**
  * Brand marks for connectors and agent clients. Logos are Simple Icons (CC0) in /public/logos,
  * drawn white on the brand color. Brands Simple Icons does not carry get a monogram tile.
  */
-const BRANDS: Record<string, { logo?: string; color: string; mono?: string; icon?: LucideIcon }> = {
+const BRANDS: Record<string, { logo?: string; color: string; mono?: string; icon?: LucideIcon; fg?: string }> = {
   'google-ads': { logo: 'googleads', color: '#4285F4' },
   'meta-ads': { logo: 'meta', color: '#0467DF' },
   'meta-ad-library': { logo: 'meta', color: '#0467DF' },
@@ -27,6 +27,16 @@ const BRANDS: Record<string, { logo?: string; color: string; mono?: string; icon
   amplitude: { color: '#1E61F0', mono: 'A' },
   postiz: { color: '#612BD3', mono: 'P' },
   sandbox: { color: '#6d5cf0', icon: FlaskConical },
+  'applovin-max': { color: '#0B5CFF', mono: 'AL' },
+  'applovin-ads': { color: '#0B5CFF', mono: 'AL' },
+  admob: { color: '#EA4335', mono: 'AM' },
+  'unity-ads': { color: '#111111', mono: 'U' },
+  'snapchat-ads': { color: '#FFFC00', mono: 'S', fg: '#111111' },
+  adapty: { color: '#6720FF', mono: 'Ay' },
+  mixpanel: { color: '#7856FF', mono: 'M' },
+  stripe: { color: '#635BFF', mono: 'S' },
+  hardal: { color: '#E8B10C', mono: 'H', fg: '#1a1406' },
+  custom: { color: '#334155', icon: FileUp },
   claude: { logo: 'claude', color: '#D97757' },
   cursor: { logo: 'cursor', color: '#111111' },
 };
@@ -43,7 +53,7 @@ export function BrandLogo({ id, size = 36 }: { id: string; size?: number }) {
       ) : b.icon ? (
         <b.icon size={size * 0.5} color="white" strokeWidth={2} />
       ) : (
-        <span style={{ fontSize: size * 0.38, fontWeight: 700, color: 'white', letterSpacing: '-0.02em' }}>{b.mono}</span>
+        <span style={{ fontSize: size * 0.38, fontWeight: 700, color: b.fg ?? 'white', letterSpacing: '-0.02em' }}>{b.mono}</span>
       )}
     </span>
   );

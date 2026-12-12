@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-admob",
+  "version": "0.1.0",
+  "description": "Google AdMob connector for Orbitry: estimated earnings and impressions (AdMob API network report).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

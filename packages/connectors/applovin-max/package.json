@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-applovin-max",
+  "version": "0.1.0",
+  "description": "AppLovin MAX connector for Orbitry: estimated ad revenue and impressions (MAX Revenue Reporting API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

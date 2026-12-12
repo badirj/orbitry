@@ -28,6 +28,8 @@ export function loadEnv() {
   return {
     port,
     databaseUrl: process.env.DATABASE_URL || undefined,
+    /** Embedded database folder when DATABASE_URL is empty (default ./.data/pglite). */
+    dataDir: process.env.ORBITRY_DATA_DIR || undefined,
     secretKey: secretKey(),
     publicUrl: process.env.ORBITRY_PUBLIC_URL || `http://localhost:${port}`,
     allowSignup: bool(process.env.ORBITRY_ALLOW_SIGNUP, false),

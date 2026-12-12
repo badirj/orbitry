@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Download, Loader2, Megaphone, Route, Wallet, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Coins, Download, Loader2, Megaphone, Route, Wallet, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { BrandLogo } from '@/components/Logo';
@@ -14,7 +14,7 @@ export interface Overview {
   change: Record<string, number | null>;
   derived: { current: { roas: number | null; cac: number | null; trial_to_paid: number | null } };
 }
-type Kpi = { key: string; label: string; f: (v?: number | null) => string; derived?: 'roas' | 'trial_to_paid' | 'cpi'; inverse?: boolean };
+type Kpi = { key: string; label: string; f: (v?: number | null) => string; derived?: 'roas' | 'trial_to_paid' | 'cpi' | 'arpdau'; inverse?: boolean };
 interface Group {
   id: string;
   title: string;
@@ -33,7 +33,7 @@ const GROUPS: Group[] = [
     icon: Wallet,
     color: '#34d399',
     locked: 'Revenue, MRR, trials, renewals and refunds, live as purchases happen.',
-    sources: ['revenuecat'],
+    sources: ['revenuecat', 'adapty', 'stripe'],
     kpis: [
       { key: 'revenue', label: 'Revenue', f: fmt.usd },
       { key: 'mrr', label: 'MRR', f: fmt.usd },
@@ -43,6 +43,19 @@ const GROUPS: Group[] = [
       { key: 'trial_to_paid', label: 'Trial to paid', f: fmt.pct, derived: 'trial_to_paid' },
       { key: 'renewals', label: 'Renewals', f: fmt.num },
       { key: 'refunds', label: 'Refunds', f: fmt.num, inverse: true },
+    ],
+  },
+  {
+    id: 'monetization',
+    title: 'Ad revenue',
+    icon: Coins,
+    color: '#2dd4bf',
+    locked: 'What the ads shown inside your app earn, per day, platform and country.',
+    sources: ['applovin-max', 'admob'],
+    kpis: [
+      { key: 'ad_revenue', label: 'Ad revenue', f: fmt.usd },
+      { key: 'ad_impressions', label: 'Ad impressions', f: fmt.num },
+      { key: 'arpdau', label: 'Ad ARPDAU', f: (v) => (v == null ? '–' : `${v.toFixed(3)}`), derived: 'arpdau' },
     ],
   },
   {
@@ -64,7 +77,7 @@ const GROUPS: Group[] = [
     icon: Megaphone,
     color: '#a78bfa',
     locked: 'Spend, installs, CPI and ROAS per campaign, with pause and budget controls.',
-    sources: ['meta-ads', 'google-ads', 'tiktok-ads', 'apple-ads'],
+    sources: ['meta-ads', 'google-ads', 'tiktok-ads', 'apple-ads', 'applovin-ads', 'unity-ads', 'snapchat-ads'],
     kpis: [
       { key: 'spend', label: 'Ad spend', f: fmt.usd, inverse: true },
       { key: 'ad_installs', label: 'Ad installs', f: fmt.num },
@@ -78,7 +91,7 @@ const GROUPS: Group[] = [
     icon: Activity,
     color: '#f472b6',
     locked: 'Daily active users, new users and sessions from your product analytics.',
-    sources: ['posthog', 'amplitude', 'ga4'],
+    sources: ['posthog', 'amplitude', 'mixpanel', 'ga4', 'hardal'],
     kpis: [
       { key: 'active_users', label: 'Daily active users', f: fmt.num },
       { key: 'new_users', label: 'New users', f: fmt.num },
@@ -96,7 +109,7 @@ const GROUPS: Group[] = [
   },
 ];
 
-const SERIES = ['revenue', 'mrr', 'active_subscriptions', 'trials_started', 'new_subscriptions', 'renewals', 'refunds', 'installs', 'redownloads', 'uninstalls', 'spend', 'ad_installs', 'active_users', 'new_users', 'sessions', 'attributed_installs'];
+const SERIES = ['ad_revenue', 'ad_impressions', 'revenue', 'mrr', 'active_subscriptions', 'trials_started', 'new_subscriptions', 'renewals', 'refunds', 'installs', 'redownloads', 'uninstalls', 'spend', 'ad_installs', 'active_users', 'new_users', 'sessions', 'attributed_installs'];
 
 export function AppMetrics({
   appId,
@@ -133,6 +146,8 @@ export function AppMetrics({
 
   const value = (k: Kpi): number | undefined => {
     if (k.derived === 'cpi') return ov.current.ad_installs ? (ov.current.spend ?? 0) / ov.current.ad_installs : undefined;
+    // Ad revenue per daily active user: active_users is a daily figure, so average it over the window.
+    if (k.derived === 'arpdau') return ov.current.ad_revenue !== undefined && ov.current.active_users ? ov.current.ad_revenue / ov.window.days / ov.current.active_users : undefined;
     if (k.derived) return ov.derived.current[k.derived] ?? undefined;
     return ov.current[k.key];
   };
@@ -234,6 +249,16 @@ export function AppMetrics({
           </div>
         </section>
       )}
+      {canWrite && !connected.includes('custom') && (
+        <motion.a href="?connect=custom#connect" onClick={(e) => openConnect(e, 'custom')} className="card other-source" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.3 } }}>
+          <BrandLogo id="custom" size={30} />
+          <div className="grow">
+            <b>Using ironSource, Moloco, Mintegral, Liftoff or a spreadsheet?</b>
+            <p className="muted">Bring any number in with a Custom source: drop a CSV or push rows from a script.</p>
+          </div>
+          <ArrowRight size={15} className="muted" />
+        </motion.a>
+      )}
     </div>
   );
 }
@@ -250,5 +275,14 @@ const SOURCE_NAMES: Record<string, string> = {
   amplitude: 'Amplitude',
   ga4: 'Google Analytics',
   appsflyer: 'AppsFlyer',
+  'applovin-max': 'AppLovin MAX',
+  admob: 'AdMob',
+  'applovin-ads': 'AppLovin Ads',
+  'unity-ads': 'Unity Ads',
+  'snapchat-ads': 'Snapchat Ads',
+  adapty: 'Adapty',
+  stripe: 'Stripe',
+  mixpanel: 'Mixpanel',
+  hardal: 'Hardal',
   adjust: 'Adjust',
 };

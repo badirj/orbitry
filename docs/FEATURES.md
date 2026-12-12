@@ -45,6 +45,8 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | --- | --- | --- |
 | Home | KPIs with trends, goals strip, "Orbitry noticed" insights, upcoming posts, top posts, posting streak. Follows the app switcher. | Ready (numbers need sources) |
 | Apps and app page | App cards with 30-day numbers and each app's own colors and pattern. The app page has a hero with store links, KPIs, campaigns with ad-level detail, connections and attribution. | Ready |
+| Ad revenue | For apps that show ads: AppLovin MAX and AdMob earnings and impressions get their own group on the app page, with ad ARPDAU. ROAS counts ad revenue together with purchase revenue. | Needs keys |
+| Custom source | Drop a CSV on the app page or push rows from a script to bring in numbers from any tool. Re-uploading the same file counts it once. | Ready |
 | App switcher | Top-left. The choice holds across pages, and each app gets its own background drawn from its icon. | Ready |
 | Insights | Checks every hour for metric anomalies (against a 4-week normal), creative fatigue (falling CTR on campaigns still spending), stale or failing sources, and goals at risk or reached. Warnings go to Slack. | Ready (needs data to find anything) |
 | Weekly report | Every Monday: last week against the week before, per app, top campaigns, goals, reviews and posts. Posted to Slack. The written summary is optional. | Ready; summary needs AI |
@@ -104,11 +106,22 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | Postiz | Publish through every network in Postiz | API key | No |
 | Meta Ad Library | Competitors' Facebook and Instagram ads | Identity-confirmed user token | No |
 | TikTok Ad Library | Competitors' TikTok ads (EU) | Approved Commercial Content API client | No |
+| AppLovin MAX | Ad revenue and ad impressions per day, platform, country (last 45 days) | Report Key | No |
+| AdMob | Ad revenue and ad impressions per day, platform, country | OAuth client, refresh token (admob.readonly), publisher id | No |
+| AppLovin Ads | Spend, impressions, clicks, installs per campaign (last 45 days) | Report Key | No |
+| Unity Ads | Spend, starts, clicks, installs per campaign, country, platform | Service account key id and secret, organization id | No |
+| Snapchat Ads | Spend, impressions, swipes, installs per campaign; campaign status and budget | OAuth app, refresh token, ad account id | No |
+| Adapty | Revenue, trials, conversions, renewals, refunds, cancellations, billing issues (webhook) | A shared secret Orbitry generates | **Yes**, for the webhook |
+| Stripe | Web payments, refunds and revenue | Restricted key with Balance: Read | No |
+| Mixpanel | Active and new users, sessions | Service account, project id, region | No |
+| Hardal | Sessions; orders and revenue from the Commerce report | API key, tenant id | No |
+| Custom source | Any metric: CSV upload on the app page, or JSON/CSV pushed to a webhook. Covers ironSource, Mintegral, Moloco, Liftoff, Singular, Superwall and spreadsheets until they have their own connector | A token Orbitry generates | Only to push |
 | Sandbox | 60 days of realistic demo data for everything above | Nothing | No |
 
 ## 4. Running it for real
 
 - **Local:** `npm run dev` (API, worker and MCP on :4000) and `npm run dev:web` (dashboard on :3000). Data lives in an embedded Postgres (PGlite) under `apps/api/.data`.
+- **Railway (the hosted setup):** one service from the Dockerfile plus a Postgres database. See [deploy-railway.md](deploy-railway.md).
 - **Server:** `docker compose up` runs it with Postgres. Set `ORBITRY_PUBLIC_URL` to the public https address; this also turns on secure cookies. Set `ORBITRY_SECRET_KEY` for encrypting keys, `ANTHROPIC_API_KEY` for the assistant, and a Slack webhook in Settings.
 - **Webhooks on a laptop:** run a tunnel (for example `cloudflared tunnel --url http://localhost:4000`) and set `ORBITRY_PUBLIC_URL` to the tunnel address before connecting RevenueCat.
 
@@ -118,4 +131,5 @@ What Orbitry does today, what each part needs before it works on a real app, and
 - Google Play keyword ranks and Play listing change tracking.
 - Email for invites and alerts (Slack only).
 - One-click OAuth sign-in for Google, Meta and TikTok. Today you paste tokens and follow the guide in each form.
-- A test run of each connector against a real account (see "About testing" above).
+- A test run of each connector against a real account (see "About testing" above). The Phase 15 connectors were built from each platform's API documentation and tested against recorded responses only.
+- Own connectors for ironSource (LevelPlay), Mintegral, Moloco, Singular and Superwall: their API documentation could not be read to confirm the formats. Use the Custom source for them today.

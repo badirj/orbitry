@@ -6,7 +6,7 @@ import { createApp } from './app';
 import { loadEnv } from './env';
 
 const env = loadEnv();
-const handle = createDb({ url: env.databaseUrl });
+const handle = createDb({ url: env.databaseUrl, ...(env.dataDir ? { dataDir: env.dataDir } : {}) });
 await handle.migrate();
 
 /** Video rendering is opt-in: Remotion has its own license (see README). */

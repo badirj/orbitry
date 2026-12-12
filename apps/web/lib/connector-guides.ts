@@ -143,6 +143,128 @@ export const GUIDES: Record<string, Guide> = {
     minutes: 20,
     steps: ['Apply for the Commercial Content API at developers.tiktok.com (research access, reviewed by TikTok).', 'Once approved, paste the client key and secret.'],
   },
+  'applovin-max': {
+    "gives": [
+      "Estimated ad revenue per day, platform and country",
+      "Ad impressions shown inside the app"
+    ],
+    "minutes": 3,
+    "steps": [
+      "In the AppLovin dashboard open Account > Keys and copy the Report Key (not the SDK key).",
+      "Paste it below. Fill in the package name or bundle id to count only this app; leave it empty if the account has one app."
+    ],
+    "note": "AppLovin answers for the last 45 days only, so older history is not imported. Revenue is an estimate and settles within a day or two."
+  },
+  'applovin-ads': {
+    "gives": [
+      "Spend, impressions, clicks and installs per campaign and country",
+      "Your AppLovin campaigns in the campaign table"
+    ],
+    "minutes": 3,
+    "steps": [
+      "In the AppLovin (Axon) Ads dashboard open Account > API keys and copy the Report Key.",
+      "Paste it below. Add the promoted app's package name or bundle id to count only its campaigns."
+    ],
+    "note": "The Reporting API covers the last 45 days."
+  },
+  admob: {
+    "gives": [
+      "Estimated AdMob earnings per day, platform and country",
+      "Ad impressions shown inside the app"
+    ],
+    "minutes": 12,
+    "steps": [
+      "In Google Cloud create a project (or reuse one), enable the AdMob API, and create an OAuth client (APIs & Services > Credentials).",
+      "Get a refresh token for a Google account that can see the AdMob account, with the scope https://www.googleapis.com/auth/admob.readonly (for example with the OAuth Playground and your own client).",
+      "Copy your publisher id from AdMob > Settings > Account information (pub-...). Add the App ID (ca-app-pub-...~...) to count only this app."
+    ],
+    "note": "AdMob reports days in Pacific time, so a day can differ slightly from UTC sources."
+  },
+  'unity-ads': {
+    "gives": [
+      "Spend, starts (impressions), clicks and installs per campaign, country and platform",
+      "Your Unity campaigns in the campaign table"
+    ],
+    "minutes": 6,
+    "steps": [
+      "In Unity Cloud open Administration > Service accounts and create one with the role \"Advertise Stats API Viewer\".",
+      "On its page choose \"Create key\" and copy the Key ID and the Secret key (shown once).",
+      "In the Unity Ads User Acquisition dashboard open Settings and copy the \"Organization core ID\" (digits only)."
+    ],
+    "note": "Unity allows 30 statistics requests per 30 minutes, so Orbitry syncs it at most hourly."
+  },
+  'snapchat-ads': {
+    "gives": [
+      "Spend, impressions, swipes and installs per campaign and day",
+      "Your Snapchat campaigns with status and daily budget"
+    ],
+    "minutes": 12,
+    "steps": [
+      "In Snapchat Business Manager open Business Details > OAuth apps and create an app; copy its Client ID and Client Secret.",
+      "Authorize it once as a member of the ad account (scope snapchat-marketing-api) and keep the refresh token.",
+      "Copy the ad account id from Ads Manager (a UUID). Spend in other currencies needs the FX rate below."
+    ],
+    "note": "Snapchat finalizes numbers 48 hours after each day, so the last two days can still change."
+  },
+  adapty: {
+    "gives": [
+      "Revenue, trials, conversions, renewals and refunds as they happen",
+      "Cancellations and billing issues"
+    ],
+    "minutes": 4,
+    "steps": [
+      "Orbitry made a secret for you below. Copy it, then connect.",
+      "In Adapty open Integrations > Webhooks, paste the webhook URL from the connection card, and paste the same secret as the production \"Authorization header value\".",
+      "Save in Adapty: it sends a test request, and Orbitry answers it."
+    ],
+    "note": "Adapty needs a public URL to reach Orbitry, like every webhook. Events count from the day you add it."
+  },
+  mixpanel: {
+    "gives": [
+      "Daily active users, new users and sessions"
+    ],
+    "minutes": 5,
+    "steps": [
+      "In Mixpanel open Organization settings > Service accounts, create one with access to the project, and copy its username and secret.",
+      "Copy the project id from Project settings > Overview, and pick the data residency (US, EU or India).",
+      "Mixpanel mobile SDKs send $ae_session and $ae_first_open by themselves. If you track your own session event, enter its name instead."
+    ]
+  },
+  stripe: {
+    "gives": [
+      "Web payments, refunds and revenue per day"
+    ],
+    "minutes": 3,
+    "steps": [
+      "In Stripe open Developers > API keys > Create restricted key.",
+      "Give it \"Balance: Read\" and nothing else, then paste it below."
+    ],
+    "note": "Revenue is gross (before Stripe fees). Accounts that settle in another currency need the FX rate below."
+  },
+  hardal: {
+    "gives": [
+      "Sessions per day",
+      "Orders and revenue from the Commerce report"
+    ],
+    "minutes": 4,
+    "steps": [
+      "In app.hardal.ai pick the organization, open Manage > Connections > API Keys and choose \"Create API key\" (Owner or Admin).",
+      "Let it read the tenant of this app, set an expiry, and copy the key (shown once).",
+      "Paste the tenant id. Add a source id to read only the app's source."
+    ]
+  },
+  custom: {
+    "gives": [
+      "Any number from any tool: ironSource, Mintegral, Moloco, Liftoff, Singular, a spreadsheet",
+      "CSV upload from this page, or a push API for scripts and Zapier"
+    ],
+    "minutes": 2,
+    "steps": [
+      "Orbitry made a token for you below. Keep a copy if a script will push data.",
+      "Give the source a label, such as moloco, so its numbers are told apart, and connect.",
+      "Drop a CSV on the connection card: a date column plus one column per metric, such as spend, installs or ad_revenue."
+    ]
+  },
   postiz: {
     gives: ['Publish to every network your Postiz workspace has connected'],
     minutes: 3,

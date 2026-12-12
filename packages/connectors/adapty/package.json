@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-adapty",
+  "version": "0.1.0",
+  "description": "Adapty connector for Orbitry: subscription revenue, trials and refunds from webhooks.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

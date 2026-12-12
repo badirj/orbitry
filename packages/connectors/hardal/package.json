@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-hardal",
+  "version": "0.1.0",
+  "description": "Hardal connector for Orbitry: sessions, orders and revenue from server-side analytics (Analytics API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

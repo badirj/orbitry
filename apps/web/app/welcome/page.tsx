@@ -284,6 +284,7 @@ function Sources({ app, platform, onNext }: { app: Created; platform: Platform; 
     ['attribution', 'Attribution'],
     ['analytics', 'Analytics'],
     ['publishing', 'Social'],
+    ['other', 'Anything else'],
   ];
 
   return (

@@ -12,6 +12,7 @@ import { AttributionPanel } from '@/components/AttributionPanel';
 import { AppIcon, BrandLogo } from '@/components/Logo';
 import { AppMetrics, type Overview } from '@/components/AppMetrics';
 import { AppSettings } from '@/components/AppSettings';
+import { CustomImport } from '@/components/CustomImport';
 import { appsChanged, useApps, useCurrentApp } from '@/lib/current-app';
 import { AnimatePresence, motion } from 'motion/react';
 
@@ -285,6 +286,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                 }}
               />
             )}
+            {c.provider === 'custom' && canWrite && <CustomImport connectionId={c.id} webhookUrl={c.webhookUrl ?? null} onDone={async () => { await loadConnections(); setOv(await api<Overview>(`/apps/${id}/overview?days=${days}`)); }} />}
             {c.webhookUrl && (
               <p className="muted" style={{ marginBottom: 0 }}>
                 Webhook URL: <code>{c.webhookUrl}</code>
@@ -353,6 +355,9 @@ function StoreLinks({ app, canWrite, onAdd }: { app: { name: string; iosAppStore
   );
 }
 
+/** Credential fields Orbitry fills with a generated secret. */
+const GENERATED: Record<string, string[]> = { custom: ['token'], adapty: ['authorization'] };
+
 function knownConfig(provider: string, app: { iosAppStoreId: string | null; androidPackage: string | null } | null): Record<string, string> {
   if (!app) return {};
   if (provider === 'google-play' && app.androidPackage) return { packageName: app.androidPackage };
@@ -363,6 +368,8 @@ function knownConfig(provider: string, app: { iosAppStoreId: string | null; andr
 
 function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app: { iosAppStoreId: string | null; androidPackage: string | null } | null; connectors: Connector[]; onAdded: () => void }) {
   const [provider, setProvider] = useState('');
+  // Shared secrets Orbitry makes up for you (webhook tokens): copied into the other tool.
+  const [secret] = useState(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '') : String(Math.random()).slice(2).repeat(4)));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // ?connect=google-ads (from onboarding or the Connectors page) opens that form.
@@ -403,6 +410,7 @@ function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app
   const configFields = Object.entries(connector.configSchema.properties ?? {});
   const configRequired = new Set(connector.configSchema.required ?? []);
   const known = knownConfig(connector.id, app);
+  const generated = secret;
   const guide = GUIDES[connector.id];
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -453,7 +461,9 @@ function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app
         {fields.map(([name, f]) => (
           <label key={name}>
             <span className="field-name">{fieldLabel(name)}{!required.has(name) && <span className="muted"> (optional)</span>}</span>
-            {/key$|json$/i.test(name) && !/^api/i.test(name) ? (
+            {GENERATED[connector.id]?.includes(name) ? (
+              <input name={`cred.${name}`} type="text" readOnly value={generated} className="mono" onFocus={(e) => e.currentTarget.select()} />
+            ) : /json$|privatekey$/i.test(name) ? (
               <textarea
                 name={`cred.${name}`}
                 rows={4}

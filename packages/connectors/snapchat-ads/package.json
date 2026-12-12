@@ -1,0 +1,14 @@
+{
+  "name": "@orbitry/connector-snapchat-ads",
+  "version": "0.1.0",
+  "description": "Snapchat Ads connector for Orbitry: spend, swipes and installs per campaign (Marketing API).",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orbitry/connector-sdk": "*",
+    "zod": "^4.1.0"
+  }
+}

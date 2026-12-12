@@ -60,3 +60,13 @@ A community connector runs inside the Orbitry server with the server's permissio
 ## Publish
 
 Publish to npm with the keyword `orbitry-connector`, so it appears in [the npm search the dashboard links to](https://www.npmjs.com/search?q=keywords:orbitry-connector). To ship it built in, open a PR that moves it under `packages/connectors/` and registers it in `packages/registry`.
+
+## When there is no connector yet
+
+The built-in **Custom source** takes numbers from any tool without code: a CSV dropped on the app page,
+or JSON or CSV pushed to its webhook with `Authorization: Bearer <token>`. JSON is
+`{"rows":[{"date":"2026-12-01","metric":"spend","value":120.5,"source":"moloco","campaign":"c1","country":"US","platform":"ios"}]}`;
+CSV is either long (`date,metric,value`, plus optional `platform,country,source,campaign`) or wide
+(`date` plus one column per metric). Metric names come from the catalog in `@orbitry/connector-sdk`.
+Rows replace the numbers for their day, so sending a corrected file is safe. Write a real connector
+when a tool has a stable reporting API.

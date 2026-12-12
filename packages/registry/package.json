@@ -27,6 +27,16 @@
     "@orbitry/connector-ga4": "*",
     "@orbitry/connector-sandbox": "*",
     "@orbitry/connector-meta-ad-library": "*",
-    "@orbitry/connector-tiktok-ad-library": "*"
+    "@orbitry/connector-tiktok-ad-library": "*",
+    "@orbitry/connector-applovin-max": "*",
+    "@orbitry/connector-applovin-ads": "*",
+    "@orbitry/connector-admob": "*",
+    "@orbitry/connector-unity-ads": "*",
+    "@orbitry/connector-snapchat-ads": "*",
+    "@orbitry/connector-adapty": "*",
+    "@orbitry/connector-mixpanel": "*",
+    "@orbitry/connector-stripe": "*",
+    "@orbitry/connector-hardal": "*",
+    "@orbitry/connector-custom": "*"
   }
 }
