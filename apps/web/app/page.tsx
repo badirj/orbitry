@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useApps, useCurrentApp } from '@/lib/current-app';
 import { AppIcon } from '@/components/Logo';
+import { SetupChecklist } from '@/components/SetupChecklist';
 import { InsightIcon, type InsightLite } from '@/components/InsightIcon';
 import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
 
@@ -110,6 +111,8 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
           </motion.div>
         )}
       </div>
+
+      <SetupChecklist app={app ?? null} canWrite={canWrite} />
 
       {!has ? (
         <motion.div className="card glow" style={{ marginTop: 28, padding: 32, textAlign: 'center' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>

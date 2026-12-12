@@ -283,6 +283,26 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     });
   });
 
+  // Account (people only, not API keys)
+  const userOf = (c: Context) => {
+    const actor = c.get('actor');
+    const token = getCookie(c, SESSION_COOKIE);
+    if (actor.type !== 'user' || !token) throw new AppError('forbidden', 'Sign in to change your account');
+    return { actor, token };
+  };
+  api.patch('/me', async (c) => c.json(await core.auth.updateProfile(userOf(c).actor.userId, await c.req.json())));
+  api.post('/me/password', async (c) => {
+    const { actor, token } = userOf(c);
+    await core.auth.changePassword(actor.userId, token, await c.req.json());
+    return c.body(null, 204);
+  });
+  api.post('/me/sign-out-others', async (c) => {
+    const { actor, token } = userOf(c);
+    await core.auth.revokeOtherSessions(actor.userId, token);
+    return c.body(null, 204);
+  });
+  api.patch('/workspace', async (c) => c.json(await core.auth.renameWorkspace(c.get('actor'), await c.req.json())));
+
   // Apps
   api.get('/apps', async (c) => c.json({ data: await core.apps.list(c.get('actor')) }));
   api.post('/apps', async (c) => c.json(await core.apps.create(c.get('actor'), await c.req.json()), 201));
@@ -414,6 +434,7 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/apps/:id/installs', async (c) => c.json({ data: await core.attribution.installs(c.get('actor'), c.req.param('id')) }));
 
   // Home and calendar
+  api.get('/setup', async (c) => c.json(await core.setup.status(c.get('actor'))));
   api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'), 14, c.req.query('appId') || undefined)));
   api.get('/calendar', async (c) =>
     c.json(await core.calendar.view(c.get('actor'), { from: c.req.query('from') ?? '', to: c.req.query('to') ?? '', appId: c.req.query('appId') })),

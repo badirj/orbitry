@@ -4,7 +4,7 @@ import { OrbitryLogo, OrbitryMark } from './Brand';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useApps, useCurrentApp } from '@/lib/current-app';
+import { appsChanged, useApps, useCurrentApp } from '@/lib/current-app';
 import { AppBackdrop } from './AppBackdrop';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -40,7 +40,19 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   // No apps yet: start with onboarding, except on setup pages.
   const needsOnboarding = !!me?.canWrite && apps?.length === 0 && !/^\/(settings|agents|connectors|approvals)/.test(path);
   useEffect(() => {
-    if (needsOnboarding) router.replace('/welcome');
+    if (!needsOnboarding) return;
+    // The cached list can predate an app just added on /welcome: confirm before redirecting.
+    let live = true;
+    api<{ data: unknown[] }>('/apps')
+      .then((r) => {
+        if (!live) return;
+        if (r.data.length === 0) router.replace('/welcome');
+        else appsChanged();
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [needsOnboarding]);
   useEffect(() => setDrawer(false), [path]);
 
@@ -213,11 +225,13 @@ function UserCard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const label = me.user?.name ?? me.user?.email ?? '';
   return (
     <div className="me">
-      <span className="avatar">{label.slice(0, 1).toUpperCase()}</span>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div className="ellipsis" style={{ color: 'var(--text)', fontWeight: 550 }}>{me.user?.name ?? 'Signed in'}</div>
-        <div className="ellipsis">{me.user?.email}</div>
-      </div>
+      <Link href="/settings/account" className="me-link" title="Account settings">
+        <span className="avatar">{label.slice(0, 1).toUpperCase()}</span>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="ellipsis" style={{ color: 'var(--text)', fontWeight: 550 }}>{me.user?.name ?? 'Signed in'}</div>
+          <div className="ellipsis">{me.user?.email}</div>
+        </div>
+      </Link>
       <button className="icon-btn" onClick={onLogout} aria-label="Sign out" title="Sign out">
         <LogOut size={15} />
       </button>

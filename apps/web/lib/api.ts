@@ -35,4 +35,22 @@ export const fmt = {
   pct: (v?: number | null) => (v === undefined || v === null ? '–' : `${(v * 100).toFixed(1)}%`),
   ratio: (v?: number | null) => (v === undefined || v === null ? '–' : `${v.toFixed(2)}×`),
   date: (v?: string | null) => (v ? new Date(v).toLocaleString() : 'never'),
+  ago: (v?: string | null) => {
+    if (!v) return 'never';
+    const s = Math.max(0, (Date.now() - new Date(v).getTime()) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    return `${Math.floor(s / 86400)} d ago`;
+  },
 };
+
+/** Open a connection form on the current app page without reloading (see AddConnection). */
+export function openConnect(e: { preventDefault(): void }, provider: string) {
+  e.preventDefault();
+  const url = new URL(window.location.href);
+  url.searchParams.set('connect', provider);
+  url.hash = 'connect';
+  window.history.replaceState(null, '', url);
+  window.dispatchEvent(new Event('orbitry:connect'));
+}

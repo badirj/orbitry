@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
@@ -43,7 +43,7 @@ export function createDb(opts: CreateDbOptions = {}): DbHandle {
     };
   }
   const dataDir = opts.dataDir ?? resolve(process.cwd(), '.data/pglite');
-  if (!dataDir.startsWith('memory://')) mkdirSync(dataDir, { recursive: true });
+  const release = dataDir.startsWith('memory://') ? () => {} : lockDataDir(dataDir);
   const client = new PGlite(dataDir);
   const db = drizzlePglite(client, { schema });
   return {
@@ -51,6 +51,48 @@ export function createDb(opts: CreateDbOptions = {}): DbHandle {
     db: db as unknown as Database,
     kind: 'pglite',
     migrate: () => migratePglite(db, { migrationsFolder }),
-    close: () => client.close(),
+    close: async () => {
+      await client.close();
+      release();
+    },
   };
+}
+
+/**
+ * PGlite is single-process: two processes writing one data dir corrupt it (a second dev server,
+ * or a watcher restarting while the old process still runs). A pid lock file refuses the second one.
+ */
+function lockDataDir(dataDir: string): () => void {
+  mkdirSync(dataDir, { recursive: true });
+  const lock = `${dataDir}.lock`;
+  let holder = 0;
+  try {
+    holder = Number(readFileSync(lock, 'utf8')) || 0;
+  } catch {
+    /* no lock yet */
+  }
+  if (holder && holder !== process.pid && alive(holder)) {
+    throw new Error(
+      `The database in ${dataDir} is in use by process ${holder}. Stop that Orbitry server first: two processes writing one PGlite database corrupt it.`,
+    );
+  }
+  writeFileSync(lock, String(process.pid));
+  const release = () => {
+    try {
+      if (Number(readFileSync(lock, 'utf8')) === process.pid) rmSync(lock);
+    } catch {
+      /* already gone */
+    }
+  };
+  process.once('exit', release);
+  return release;
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }

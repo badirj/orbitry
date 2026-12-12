@@ -1,5 +1,5 @@
 import { tables } from '@orbitry/db';
-import { and, count, eq, gt } from 'drizzle-orm';
+import { and, count, eq, gt, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Actor, Role } from '../actor';
 import type { CoreContext } from '../context';
@@ -96,6 +96,37 @@ export function authService(ctx: CoreContext) {
 
     async logout(token: string) {
       await db.delete(tables.sessions).where(eq(tables.sessions.id, sha256(token)));
+    },
+
+    async updateProfile(userId: string, raw: unknown) {
+      const input = z.object({ name: z.string().trim().min(1).max(100) }).parse(raw);
+      await db.update(tables.users).set({ name: input.name }).where(eq(tables.users.id, userId));
+      return { name: input.name };
+    },
+
+    /** Change the password and sign out every other session of this user. */
+    async changePassword(userId: string, currentToken: string, raw: unknown) {
+      const input = z
+        .object({ current: z.string().min(1), next: z.string().min(8, 'The new password must be at least 8 characters') })
+        .parse(raw);
+      const [user] = await db.select().from(tables.users).where(eq(tables.users.id, userId));
+      if (!user) throw unauthorized('Sign in again');
+      if (user.email === DEMO_EMAIL) throw forbidden('The demo account has no password to change');
+      if (!(await verifyPassword(input.current, user.passwordHash))) throw badRequest('The current password is wrong');
+      await db.update(tables.users).set({ passwordHash: await hashPassword(input.next) }).where(eq(tables.users.id, userId));
+      await db.delete(tables.sessions).where(and(eq(tables.sessions.userId, userId), ne(tables.sessions.id, sha256(currentToken))));
+    },
+
+    /** Sign out everywhere else. */
+    async revokeOtherSessions(userId: string, currentToken: string) {
+      await db.delete(tables.sessions).where(and(eq(tables.sessions.userId, userId), ne(tables.sessions.id, sha256(currentToken))));
+    },
+
+    async renameWorkspace(actor: Actor, raw: unknown) {
+      if (actor.type !== 'user' || actor.role === 'member') throw forbidden('Only owners and admins can rename the workspace');
+      const input = z.object({ name: z.string().trim().min(1).max(100) }).parse(raw);
+      await db.update(tables.workspaces).set({ name: input.name }).where(eq(tables.workspaces.id, actor.workspaceId));
+      return { name: input.name };
     },
 
     /** Resolve a session cookie. `workspaceId` picks the active workspace; defaults to the first one. */

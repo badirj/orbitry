@@ -17,6 +17,7 @@ import { competitorsService } from './services/competitors';
 import { asoService } from './services/aso';
 import { insightsService } from './services/insights';
 import { goalsService } from './services/goals';
+import { setupService } from './services/setup';
 import type { AiProvider } from './ai';
 import { actionsService } from './services/actions';
 import { apiKeysService } from './services/apiKeys';
@@ -117,6 +118,7 @@ export function createCore(opts: CoreOptions) {
     aso: asoService(ctx),
     insights: insightsService(ctx),
     goals: goalsService(ctx),
+    setup: setupService(ctx),
   };
 }
 

@@ -1,6 +1,6 @@
 # Orbitry features and status
 
-What Orbitry does today, what each part needs before it works on a real app, and what has been tested against a live service. Updated in Phase 13 (December 2026).
+What Orbitry does today, what each part needs before it works on a real app, and what has been tested against a live service. Updated in Phase 14 (December 2026).
 
 **Legend**
 
@@ -21,7 +21,7 @@ What Orbitry does today, what each part needs before it works on a real app, and
    - Both: pick the App Store version, then the Play version (searched with the same name). Either store can also be added later from the chips under the app name on its page.
    - Not published yet: add it by hand with a bundle id or package name.
 2. **What works at once, with no keys:** the app's colors and background, App Store ratings and listing changes, keyword ranks, competitor tracking, goals, rules, the AI agent connection, and the content calendar (drafts).
-3. **Connect sources.** The app page shows a "No data sources yet" card with the right ones for the app. Each connection form has step-by-step instructions, a time estimate, what you get, and the app's store ids filled in where the connector needs them. Keys are checked as soon as you save, and encrypted at rest.
+3. **Connect sources.** Home has a getting-started checklist, and the app page groups metrics by source: each empty group names the sources that fill it. Each connection form has step-by-step instructions, a time estimate, what you get, and the app's store ids filled in where the connector needs them. Keys are checked as soon as you save, and encrypted at rest.
 
 ### Where each number comes from
 
@@ -77,6 +77,9 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | Attribution | Short links with deep linking, Orbitry's own iOS and Android SDKs (`sdks/`) for installs, and SKAdNetwork postbacks. | Links ready; SDK installs need the SDK in your app; postbacks need a public URL |
 | Slack | Insights, goal alerts and weekly reports go to an incoming webhook (Settings). | Ready once the webhook is set |
 | Audit log | Every change, with who made it (person, key, rule or agent). | Ready |
+| Account | Name, password change (signs out other devices), sign out other sessions, workspace name. | Ready |
+| App settings | Rename, or delete with typed confirmation. | Ready |
+| Getting started | A 9-step checklist on Home that tracks what is set up. | Ready |
 | Demo sign-in | One-click demo account. Development only; off in production. | Development only |
 
 ## 3. Connectors

@@ -2,7 +2,7 @@
 
 import { StoreSearch } from '@/components/StoreSearch';
 import { fieldLabel, GUIDES } from '@/lib/connector-guides';
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Info, Lock, Plug, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Info, Loader2, Lock, Plug, Plus } from 'lucide-react';
 import { AppCover } from '@/components/AppBackdrop';
 import { Fragment, use, useEffect, useState } from 'react';
 import { CampaignAds } from '@/components/CampaignAds';
@@ -10,15 +10,11 @@ import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
 import { AttributionPanel } from '@/components/AttributionPanel';
 import { AppIcon, BrandLogo } from '@/components/Logo';
+import { AppMetrics, type Overview } from '@/components/AppMetrics';
+import { AppSettings } from '@/components/AppSettings';
 import { appsChanged, useApps, useCurrentApp } from '@/lib/current-app';
 import { AnimatePresence, motion } from 'motion/react';
 
-interface Overview {
-  window: { from: string; to: string; days: number };
-  current: Record<string, number>;
-  change: Record<string, number | null>;
-  derived: { current: { roas: number | null; cac: number | null; trial_to_paid: number | null } };
-}
 interface Connection {
   id: string;
   appId: string | null;
@@ -123,7 +119,9 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
     loadCampaigns().catch(() => {});
   }, [id, days]);
 
+  const [syncing, setSyncing] = useState<string | null>(null);
   async function sync(c: Connection) {
+    setSyncing(c.id);
     try {
       await api(`/connections/${c.id}/sync`, { method: 'POST', body: {} });
       setError(null);
@@ -133,6 +131,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
     await loadConnections();
     setOv(await api<Overview>(`/apps/${id}/overview?days=${days}`));
     await loadCampaigns().catch(() => {});
+    setSyncing(null);
   }
 
   return (
@@ -162,48 +161,14 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
         </select>
       </div>
 
-      {connLoaded && connections.length === 0 && (
-        <motion.div className="card no-data" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          <span className="empty-icon"><Plug size={18} /></span>
-          <div className="grow">
-            <b>No data sources yet</b>
-            <p className="muted" style={{ margin: '3px 0 0', fontSize: 13 }}>
-              Ratings, keyword ranks, listing changes and competitors already work from the public store pages. For downloads connect {app?.androidPackage && !app.iosAppStoreId ? 'Google Play' : app?.androidPackage ? 'App Store Connect and Google Play' : 'App Store Connect'}; for revenue and subscriptions connect RevenueCat.
-            </p>
-          </div>
-          {canWrite && (
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              {(app?.iosAppStoreId || !app?.androidPackage) && <a className="button" href={`?connect=app-store-connect#connect`}><BrandLogo id="app-store-connect" size={18} /> App Store Connect</a>}
-              {app?.androidPackage && <a className="button" href={`?connect=google-play#connect`}><BrandLogo id="google-play" size={18} /> Google Play</a>}
-              <a className="button primary" href={`?connect=revenuecat#connect`}><BrandLogo id="revenuecat" size={18} /> RevenueCat</a>
-            </div>
-          )}
-        </motion.div>
-      )}
-      <div className="grid" style={{ marginTop: 16 }}>
-        {KPIS.map((k) => {
-          const change = ov?.change[k.key];
-          return (
-            <div key={k.key} className="card kpi">
-              <div className="label">{k.label}</div>
-              <div className="value">{k.f(ov?.current[k.key])}</div>
-              {change !== null && change !== undefined && (
-                <div className={`delta ${change >= 0 ? 'up' : 'down'}`}>
-                  {change >= 0 ? <ArrowUp size={12} className="ico" /> : <ArrowDown size={12} className="ico" />} {fmt.pct(Math.abs(change))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        <div className="card kpi">
-          <div className="label">ROAS</div>
-          <div className="value">{fmt.ratio(ov?.derived.current.roas)}</div>
-        </div>
-        <div className="card kpi">
-          <div className="label">Trial to paid</div>
-          <div className="value">{fmt.pct(ov?.derived.current.trial_to_paid)}</div>
-        </div>
-      </div>
+      <AppMetrics
+        appId={id}
+        ov={ov}
+        platforms={{ ios: !!(app?.iosAppStoreId || app?.iosBundleId), android: !!app?.androidPackage }}
+        connected={connLoaded ? connections.filter((c) => c.status !== 'paused').map((c) => c.provider) : []}
+        syncing={connections.filter((c) => c.status === 'active' && !c.lastSyncedAt).map((c) => c.provider)}
+        canWrite={canWrite}
+      />
 
       {campaigns.length > 0 && (
         <>
@@ -274,7 +239,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
 
       <h2>Connections</h2>
       <div className="list">
-        {connections.length === 0 && <p className="muted">Nothing connected yet.</p>}
+        {connections.length === 0 && <p className="muted">Nothing connected yet. Pick a source below; each one shows how to get its keys.</p>}
         {connections.map((c) => (
           <div key={c.id} className="card">
             <div className="row">
@@ -283,10 +248,12 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                 <strong>{c.name}</strong>
                 <div className="muted" style={{ fontSize: 12 }}>{connectors.find((x) => x.id === c.provider)?.name ?? c.provider}</div>
               </div>
-              <span className={`badge ${c.status}`}>{c.status}</span>
-              <span className="muted">synced {fmt.date(c.lastSyncedAt)}</span>
+              <span className={`sync-state ${syncing === c.id ? "running" : c.lastError ? "error" : c.status}`} title={c.lastSyncedAt ? fmt.date(c.lastSyncedAt) : undefined}>
+                <i />
+                {syncing === c.id ? "Syncing" : c.status === "paused" ? "Paused" : c.lastError ? "Needs attention" : c.lastSyncedAt ? `Synced ${fmt.ago(c.lastSyncedAt)}` : "Waiting for first sync"}
+              </span>
               {canWrite && connectors.find((x) => x.id === c.provider)?.supportsSync && c.status !== 'paused' && (
-                <button onClick={() => sync(c)}>Sync now</button>
+                <button onClick={() => sync(c)} disabled={syncing === c.id}>{syncing === c.id ? <Loader2 size={14} className="spin-icon" /> : null} Sync now</button>
               )}
               {canWrite && (
                 <button
@@ -302,7 +269,12 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                 <button onClick={() => setRotating(rotating === c.id ? null : c.id)}>Update credentials</button>
               )}
             </div>
-            {c.lastError && <p className="error">{c.lastError}</p>}
+            {c.lastError && (
+              <div className="sync-error">
+                <b>The last sync failed.</b> {c.lastError}
+                <span className="muted"> Check the keys with Update credentials, then Sync now.</span>
+              </div>
+            )}
             {rotating === c.id && (
               <RotateForm
                 connection={c}
@@ -324,6 +296,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
 
       {canWrite && <AddConnection appId={id} app={app} connectors={connectors} onAdded={loadConnections} />}
       <AttributionPanel appId={id} canWrite={canWrite} />
+      {canWrite && app && <AppSettings id={id} name={app.name} onRenamed={(name) => setApp({ ...app, name })} />}
       {error && <p className="error">{error}</p>}
     </>
   );
@@ -394,11 +367,17 @@ function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app
   const [busy, setBusy] = useState(false);
   // ?connect=google-ads (from onboarding or the Connectors page) opens that form.
   useEffect(() => {
-    const want = new URLSearchParams(window.location.search).get('connect');
-    if (want && connectors.some((c) => c.id === want)) {
-      setProvider(want);
-      setTimeout(() => document.getElementById('connect')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
-    }
+    const open = () => {
+      const want = new URLSearchParams(window.location.search).get('connect');
+      if (want && connectors.some((c) => c.id === want)) {
+        setProvider(want);
+        setTimeout(() => document.getElementById('connect')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      }
+    };
+    open();
+    // Links on the page (locked metric groups, the setup checklist) open a form without a reload.
+    window.addEventListener('orbitry:connect', open);
+    return () => window.removeEventListener('orbitry:connect', open);
   }, [connectors.length]);
   const options = connectors.filter((c) => c.scope === 'app');
   const connector = options.find((c) => c.id === provider);
