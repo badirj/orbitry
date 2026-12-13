@@ -9,6 +9,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-13-new-sidebar',
+    date: '2026-12-13',
+    title: 'A new sidebar',
+    tag: 'Improved',
+    points: [
+      'The page you are on lights up and joins a rail of quick actions: new post, search, what’s new, ideas.',
+      'Settings pages open as a small tree under Settings.',
+      'Collapse the sidebar to icons with the arrow at the top. Orbitry remembers your choice.',
+      'On the Free plan, a ring shows how close you are to your limit.',
+    ],
+  },
+  {
     id: '2026-12-13-clearer-pages',
     date: '2026-12-13',
     title: 'Every page explains itself',

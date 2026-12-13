@@ -1,63 +1,10 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Bot, Lightbulb, Rocket, Sparkles, X } from 'lucide-react';
+import { Rocket, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useBilling } from '@/lib/billing';
-import { unseenChanges } from '@/lib/changelog';
-
-const AI_SEEN = 'orbitry:ai-seen';
-
-/** The quiet row of product links at the bottom of the sidebar, and the upgrade card on Free. */
-export function SideExtras({ path }: { path: string }) {
-  const billing = useBilling();
-  const [unseen, setUnseen] = useState(0);
-  const [aiNew, setAiNew] = useState(false);
-  useEffect(() => {
-    const read = () => {
-      setUnseen(unseenChanges());
-      setAiNew(!window.localStorage.getItem(AI_SEEN));
-    };
-    read();
-    if (path === '/agents') {
-      window.localStorage.setItem(AI_SEEN, '1');
-      setAiNew(false);
-    }
-    window.addEventListener('orbitry:changelog-seen', read);
-    return () => window.removeEventListener('orbitry:changelog-seen', read);
-  }, [path]);
-
-  const free = billing?.cloud && billing.plan === 'free';
-  return (
-    <div className="side-extras">
-      {free && (
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          <Link href="/settings/billing" className="upgrade-card">
-            <span className="upgrade-glow" aria-hidden />
-            <Rocket size={15} />
-            <span className="grow">
-              <b>Upgrade to Pro</b>
-              <span>3 apps, every source and market move</span>
-            </span>
-            <ArrowRight size={14} />
-          </Link>
-        </motion.div>
-      )}
-      <Link href="/changelog" className={`side-extra ${path === '/changelog' ? 'on' : ''}`}>
-        <Sparkles size={14} /> What&apos;s new
-        {unseen > 0 && <span className="count">{unseen}</span>}
-      </Link>
-      <a href="https://github.com/badirj/orbitry/issues/new?labels=idea&title=Idea%3A%20" target="_blank" rel="noreferrer" className="side-extra">
-        <Lightbulb size={14} /> Request a feature
-      </a>
-      <Link href="/agents" className={`side-extra ${path === '/agents' ? 'on' : ''}`}>
-        <Bot size={14} /> Connect AI
-        {aiNew && <span className="new-pill">New</span>}
-      </Link>
-    </div>
-  );
-}
 
 /** Shown when the server refuses something because of the plan (HTTP 402). */
 export function UpgradeDialog() {

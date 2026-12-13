@@ -1,6 +1,6 @@
 'use client';
 
-import { OrbitryLogo, OrbitryMark } from './Brand';
+import { OrbitryMark } from './Brand';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -8,11 +8,11 @@ import { appsChanged, useApps, useCurrentApp } from '@/lib/current-app';
 import { AppBackdrop } from './AppBackdrop';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { LogOut, Menu, Search } from 'lucide-react';
-import { AppSwitcher } from './AppSwitcher';
+import { Menu, Search } from 'lucide-react';
 import { CommandPalette, NAV } from './CommandPalette';
 import { ToastProvider } from './Toast';
-import { SideExtras, UpgradeDialog } from './Plan';
+import { UpgradeDialog } from './Plan';
+import { SidebarBody } from './Sidebar';
 import { VerifyBanner } from './VerifyBanner';
 import { useBilling } from '@/lib/billing';
 
@@ -36,6 +36,14 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const [insights, setInsights] = useState(cachedInsights);
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  // Icons-only sidebar, remembered per browser.
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => setCollapsed(localStorage.getItem('orbitry:side') === 'collapsed'), []);
+  const toggleSide = () =>
+    setCollapsed((c) => {
+      localStorage.setItem('orbitry:side', c ? 'open' : 'collapsed');
+      return !c;
+    });
   const path = usePathname();
   const router = useRouter();
   const apps = useApps();
@@ -97,52 +105,25 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const workspace = me?.workspaces?.find((w) => w.id === me.workspaceId);
   // The deepest nav entry that matches, for the small section label above each page title.
   const page = [...NAV].sort((a, b) => b.href.length - a.href.length).find((n) => isActive(n.href));
-  const nav = (pill: string) => {
-    let section = '';
-    return NAV.map((n) => {
-            const head = n.section !== section ? <div className="nav-section">{n.section}</div> : null;
-            section = n.section;
-            const active = isActive(n.href);
-            return (
-              <div key={n.href}>
-                {head}
-                <Link href={n.href} className={`nav-link ${active ? 'active' : ''}`}>
-                  {active && <motion.span layoutId={pill} className="pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-                  <span className="icon"><n.icon size={16} strokeWidth={1.9} /></span>
-                  {n.label}
-                  {(() => {
-                    const c = n.href === '/approvals' ? pending : n.href === '/inbox' ? inbox : n.href === '/insights' ? insights : 0;
-                    return c > 0 ? (
-                      <motion.span key={c} className="count" initial={{ scale: 0 }} animate={{ scale: 1 }}>
-                        {c}
-                      </motion.span>
-                    ) : null;
-                  })()}
-                </Link>
-              </div>
-            );
-    });
-  };
+  const side = (rail: boolean) => (
+    <SidebarBody
+      path={path}
+      counts={{ insights, inbox, pending }}
+      workspace={workspace?.name}
+      user={me?.user ?? null}
+      collapsed={rail && collapsed}
+      rail={rail}
+      onToggle={rail ? toggleSide : undefined}
+      onSearch={() => (setDrawer(false), setPalette(true))}
+      onLogout={logout}
+    />
+  );
   const tabs = ['/', '/content', '/competitors', '/inbox'];
   return (
     <ToastProvider>
       <AppBackdrop app={currentApp} />
-      <div className="layout">
-        <aside className="sidebar">
-          <div className="side-brand">
-            <Link href="/" aria-label="Orbitry home"><OrbitryLogo size={24} /></Link>
-            <a href="https://github.com/badirj/orbitry" target="_blank" rel="noreferrer" className="gh-link" title="Orbitry on GitHub" aria-label="Orbitry on GitHub">
-              <span className="brand-glyph" style={{ WebkitMaskImage: 'url(/logos/github.svg)', maskImage: 'url(/logos/github.svg)', width: 15, height: 15 }} />
-            </a>
-          </div>
-          <AppSwitcher workspace={workspace?.name} />
-          <nav className="nav-scroll">{nav('nav-pill')}</nav>
-          <div className="spacer" />
-          <SideExtras path={path} />
-          {me && (
-            <UserCard me={me} onLogout={logout} />
-          )}
-        </aside>
+      <div className={`layout ${collapsed ? 'side-collapsed' : ''}`}>
+        <aside className="sidebar">{side(true)}</aside>
         <div>
           <div className="topbar">
             <button className="menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu">
@@ -184,13 +165,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
               dragElastic={{ left: 0.6, right: 0 }}
               onDragEnd={(_, i) => i.offset.x < -80 && setDrawer(false)}
             >
-              <AppSwitcher workspace={workspace?.name} />
-              <nav className="nav-scroll">{nav('drawer-pill')}</nav>
-              <div className="spacer" />
-              <SideExtras path={path} />
-              {me && (
-                <UserCard me={me} onLogout={logout} />
-              )}
+              {side(false)}
             </motion.aside>
           </>
         )}
@@ -225,26 +200,6 @@ function Skeleton() {
       {[0, 1, 2, 3].map((i) => (
         <motion.div key={i} className="card" style={{ height: 120 }} animate={{ opacity: [0.4, 0.8, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.1 }} />
       ))}
-    </div>
-  );
-}
-
-function UserCard({ me, onLogout }: { me: Me; onLogout: () => void }) {
-  const label = me.user?.name ?? me.user?.email ?? '';
-  const billing = useBilling();
-  const plan = billing?.cloud ? billing.plans.find((p) => p.id === billing.plan)?.name : null;
-  return (
-    <div className="me">
-      <Link href="/settings/account" className="me-link" title="Account settings">
-        <span className="avatar">{label.slice(0, 1).toUpperCase()}</span>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="ellipsis" style={{ color: 'var(--text)', fontWeight: 550 }}>{me.user?.name ?? 'Signed in'}</div>
-          <div className="ellipsis">{plan ? `${plan} plan` : me.user?.email}</div>
-        </div>
-      </Link>
-      <button className="icon-btn" onClick={onLogout} aria-label="Sign out" title="Sign out">
-        <LogOut size={15} />
-      </button>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { useApps, useCurrentApp } from '@/lib/current-app';
 import { AppIcon } from './Logo';
 
 /** Top-left switcher: pick the app you are working on, or all apps. */
-export function AppSwitcher({ workspace }: { workspace?: string }) {
+export function AppSwitcher({ workspace, compact = false }: { workspace?: string; compact?: boolean }) {
   const apps = useApps();
   const { app, appId, setAppId } = useCurrentApp(apps);
   const [open, setOpen] = useState(false);
@@ -29,14 +29,18 @@ export function AppSwitcher({ workspace }: { workspace?: string }) {
   };
 
   return (
-    <div className="switcher" ref={box}>
-      <button className="switcher-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} aria-label="Switch app">
+    <div className={`switcher ${compact ? 'compact' : ''}`} ref={box}>
+      <button className="switcher-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} aria-label="Switch app" title={compact ? (app?.name ?? 'All apps') : undefined}>
         {app ? <AppIcon src={app.iconUrl} name={app.name} size={30} /> : <span className="switcher-all"><LayoutGrid size={15} /></span>}
-        <span className="switcher-text">
-          <span className="switcher-name">{app?.name ?? 'All apps'}</span>
-          <span className="switcher-sub">{workspace ?? ' '}</span>
-        </span>
-        <ChevronsUpDown size={14} className="switcher-chev" />
+        {!compact && (
+          <>
+            <span className="switcher-text">
+              <span className="switcher-name">{app?.name ?? 'All apps'}</span>
+              <span className="switcher-sub">{workspace ?? ' '}</span>
+            </span>
+            <ChevronsUpDown size={14} className="switcher-chev" />
+          </>
+        )}
       </button>
       <AnimatePresence>
         {open && (
