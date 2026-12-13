@@ -75,7 +75,7 @@ function Team({ canWrite }: { canWrite: boolean }) {
         ))}
         {data?.invites.map((i) => (
           <div key={i.id} className="r">
-            <span className="avatar" style={{ width: 34, height: 34, background: 'rgba(255,255,255,0.08)', color: 'var(--muted)' }}>@</span>
+            <span className="avatar" style={{ width: 34, height: 34, background: 'rgba(var(--ink),0.08)', color: 'var(--muted)' }}>@</span>
             <div className="grow" style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600 }}>{i.email}</div>
               <div className="muted" style={{ fontSize: 12.5 }}>Invited as {i.role} · expires {fmt.date(i.expiresAt)}</div>

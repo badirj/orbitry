@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   Lightbulb,
   LogOut,
+  Moon,
   MoreHorizontal,
   Plug,
   Plus,
@@ -23,6 +24,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Sun,
   Target,
   UserRound,
   Users,
@@ -34,6 +36,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useBilling, type LimitKey } from '@/lib/billing';
 import { unseenChanges } from '@/lib/changelog';
+import { useTheme } from '@/lib/theme';
 import { AppSwitcher } from './AppSwitcher';
 import { OrbitryMark } from './Brand';
 
@@ -149,6 +152,7 @@ export function SidebarBody({
     window.addEventListener('orbitry:changelog-seen', read);
     return () => window.removeEventListener('orbitry:changelog-seen', read);
   }, [path]);
+  const [theme, toggleTheme] = useTheme();
   const pill = rail ? 'side-pill' : 'drawer-pill';
   // On short screens the current page can sit below the fold: bring it into view.
   const navRef = useRef<HTMLElement>(null);
@@ -303,6 +307,13 @@ export function SidebarBody({
           <a href="https://github.com/badirj/orbitry" target="_blank" rel="noreferrer" className="rail-btn" title="Orbitry on GitHub" aria-label="Orbitry on GitHub">
             <span className="brand-glyph" style={{ WebkitMaskImage: 'url(/logos/github.svg)', maskImage: 'url(/logos/github.svg)', width: 15, height: 15 }} />
           </a>
+          <button className="rail-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} aria-label={theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span key={theme} style={{ display: 'grid' }} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }}>
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              </motion.span>
+            </AnimatePresence>
+          </button>
           <span className="rail-space" />
           <AnimatePresence mode="wait">
             <motion.span key={section} className="rail-label" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
@@ -356,6 +367,7 @@ function PlanCard({ collapsed }: { collapsed: boolean }) {
 
 function UserCard({ user, collapsed, onLogout }: { user: { name: string | null; email: string }; collapsed: boolean; onLogout: () => void }) {
   const [menu, setMenu] = useState(false);
+  const [theme, toggleTheme] = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const billing = useBilling();
   const plan = billing?.cloud ? billing.plans.find((p) => p.id === billing.plan)?.name : null;
@@ -403,6 +415,9 @@ function UserCard({ user, collapsed, onLogout }: { user: { name: string | null; 
           >
             <Link href="/settings/account" role="menuitem" onClick={() => setMenu(false)}><UserRound size={14} /> Account</Link>
             <Link href="/settings/billing" role="menuitem" onClick={() => setMenu(false)}><CreditCard size={14} /> Plan and billing</Link>
+            <button role="menuitem" onClick={toggleTheme}>
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />} {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            </button>
             <div className="sep" />
             <button role="menuitem" onClick={onLogout}><LogOut size={14} /> Sign out</button>
           </motion.div>

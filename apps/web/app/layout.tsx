@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
+import { THEME_SCRIPT } from '@/lib/theme-script';
 
 const SITE = process.env.ORBITRY_APP_URL || 'https://app.orbitry.co';
 const DESCRIPTION =
@@ -15,12 +16,15 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: 'Orbitry: grow every app from one place', description: DESCRIPTION },
 };
 
-export const viewport: Viewport = { themeColor: '#0b0b10', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#f4f2f9', colorScheme: 'light dark' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

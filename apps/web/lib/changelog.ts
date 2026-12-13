@@ -11,9 +11,10 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-13-new-sidebar',
     date: '2026-12-13',
-    title: 'A new sidebar',
+    title: 'A light theme and a new sidebar',
     tag: 'Improved',
     points: [
+      'Orbitry now starts in a light theme. Switch to dark with the moon on the sidebar rail or in your account menu; dark uses deep plum tones instead of black.',
       'The page you are on lights up and joins a rail of quick actions: new post, search, what’s new, ideas.',
       'Settings pages open as a small tree under Settings.',
       'Collapse the sidebar to icons with the arrow at the top. Orbitry remembers your choice.',

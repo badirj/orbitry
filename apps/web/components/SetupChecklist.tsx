@@ -63,7 +63,7 @@ export function SetupChecklist({ app, canWrite, compact = false }: { app: App | 
     <motion.section className={`card setup ${compact ? 'compact' : ''}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 28 }}>
       <header className="setup-head">
         <svg width="56" height="56" viewBox="0 0 56 56" className="setup-ring" aria-hidden>
-          <circle cx="28" cy="28" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
+          <circle cx="28" cy="28" r={R} fill="none" style={{ stroke: 'rgba(var(--ink),0.08)' }} strokeWidth="5" />
           <motion.circle
             cx="28"
             cy="28"
