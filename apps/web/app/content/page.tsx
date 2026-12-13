@@ -229,7 +229,7 @@ function Content({ canWrite }: { canWrite: boolean }) {
             <div className="row">
               <div className="grow">
                 <strong>{p.title || p.caption.slice(0, 80) || '(no caption)'}</strong>{' '}
-                <span className="muted">{p.scheduledAt ? `· ${new Date(p.scheduledAt).toLocaleString()}` : ''}</span>
+                <span className="muted">{p.scheduledAt ? `· ${new Date(p.scheduledAt).toLocaleString('en-US')}` : ''}</span>
               </div>
               <span className={`badge ${p.status}`}>{p.status}</span>
               {canWrite && p.status === 'draft' && (
@@ -247,7 +247,7 @@ function Content({ canWrite }: { canWrite: boolean }) {
               {p.targets.map((t) => (
                 <li key={t.id} className="target">
                   <BrandLogo id={t.provider} size={20} /> <span className={`badge ${t.status}`}>{t.status}</span> {t.url && <a href={t.url} target="_blank" rel="noreferrer">open</a>}{' '}
-                  {t.metrics?.views != null && <span className="stat" style={{ marginLeft: 8 }}><strong>{t.metrics.views.toLocaleString()}</strong> views · <strong>{(t.metrics.likes ?? 0).toLocaleString()}</strong> likes</span>}{' '}
+                  {t.metrics?.views != null && <span className="stat" style={{ marginLeft: 8 }}><strong>{t.metrics.views.toLocaleString('en-US')}</strong> views · <strong>{(t.metrics.likes ?? 0).toLocaleString('en-US')}</strong> likes</span>}{' '}
                   {t.error && <span className="error">{t.error}</span>}
                 </li>
               ))}

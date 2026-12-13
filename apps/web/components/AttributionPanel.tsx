@@ -119,7 +119,7 @@ export function AttributionPanel({ appId, canWrite }: { appId: string; canWrite:
           <tbody>
             {installs.slice(0, 20).map((i) => (
               <tr key={i.id}>
-                <td>{new Date(i.createdAt).toLocaleString()}</td>
+                <td>{new Date(i.createdAt).toLocaleString('en-US')}</td>
                 <td>{i.platform}</td>
                 <td><span className="badge">{i.matchType}</span></td>
                 <td>{i.source}</td>

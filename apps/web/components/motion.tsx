@@ -1,13 +1,13 @@
 'use client';
 
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export const spring = { type: 'spring', stiffness: 380, damping: 32 } as const;
 export const ease = [0.22, 1, 0.36, 1] as const;
 
 /** Number that counts up from its previous value when it changes or scrolls into view. */
-export function CountUp({ value, format = (n) => Math.round(n).toLocaleString(), duration = 1.1 }: { value: number; format?: (n: number) => string; duration?: number }) {
+export function CountUp({ value, format = (n) => Math.round(n).toLocaleString('en-US'), duration = 1.1 }: { value: number; format?: (n: number) => string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
   const reduce = useReducedMotion();
@@ -22,9 +22,13 @@ export function CountUp({ value, format = (n) => Math.round(n).toLocaleString(),
   return <motion.span ref={ref}>{text}</motion.span>;
 }
 
-/** Sparkline that draws itself, with a soft gradient fill. */
-export function Sparkline({ data, color = 'var(--accent)', id }: { data: number[]; color?: string; id: string }) {
-  const { line, area } = useMemo(() => {
+/**
+ * Sparkline that draws itself, with a soft gradient fill. Give it `labels` (one per point) and
+ * `format` to show the value under the pointer.
+ */
+export function Sparkline({ data, color = 'var(--accent)', id, labels, format }: { data: number[]; color?: string; id: string; labels?: string[]; format?: (n: number) => string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const { line, area, pts } = useMemo(() => {
     const w = 100;
     const h = 40;
     const max = Math.max(...data, 1);
@@ -39,9 +43,9 @@ export function Sparkline({ data, color = 'var(--accent)', id }: { data: number[
       const p3 = pts[i + 2] ?? p2;
       d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
     }
-    return { line: d, area: `${d} L${w},${h} L0,${h} Z` };
+    return { line: d, area: `${d} L${w},${h} L0,${h} Z`, pts };
   }, [data]);
-  return (
+  const svg = (
     <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
       <defs>
         <linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1">
@@ -62,6 +66,29 @@ export function Sparkline({ data, color = 'var(--accent)', id }: { data: number[
         transition={{ duration: 1.2, ease }}
       />
     </svg>
+  );
+  if (!labels || !format || data.length < 2) return svg;
+  const pt = hover === null ? null : pts[hover];
+  return (
+    <div
+      className="spark-wrap"
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setHover(Math.max(0, Math.min(data.length - 1, Math.round(((e.clientX - r.left) / r.width) * (data.length - 1)))));
+      }}
+      onPointerLeave={() => setHover(null)}
+    >
+      {svg}
+      {pt && hover !== null && (
+        <>
+          <span className="spark-rule" style={{ left: `${pt[0]}%` }} />
+          <span className="spark-dot" style={{ left: `${pt[0]}%`, top: `${(pt[1] / 40) * 100}%`, background: color, boxShadow: `0 0 0 3px rgba(0,0,0,0.5), 0 0 12px ${color}` }} />
+          <span className={`spark-tip ${pt[0] > 70 ? 'left' : pt[0] < 30 ? 'right' : ''}`} style={{ left: `${pt[0]}%` }}>
+            <b>{format(data[hover]!)}</b> {labels[hover]}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -21,6 +21,8 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   /** Google account id (OpenID 'sub') once the user signs in with Google. */
   googleSub: text('google_sub').unique(),
+  /** Set once the person proves they own the email (a link we sent, a reset, or Google). */
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -55,6 +57,18 @@ export const workspaces = pgTable('workspaces', {
 });
 
 /** One-time password reset links. The raw token only lives in the email. */
+/** One-time links that confirm an email address. id is sha256 of the token. */
+export const emailVerifications = pgTable('email_verifications', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
 export const passwordResets = pgTable(
   'password_resets',
   {

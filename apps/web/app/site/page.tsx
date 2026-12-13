@@ -204,8 +204,8 @@ export default function SitePage() {
 
 function HeroShot() {
   const kpis = [
-    { label: 'Revenue', value: 12480, f: (n: number) => `$${Math.round(n).toLocaleString()}`, delta: '+18%', data: [4, 5, 5, 7, 6, 8, 9, 8, 10, 12, 11, 13], color: '#a78bfa' },
-    { label: 'Installs', value: 8214, f: (n: number) => Math.round(n).toLocaleString(), delta: '+9%', data: [6, 7, 6, 8, 9, 9, 10, 11, 10, 12, 12, 13], color: '#22d3ee' },
+    { label: 'Revenue', value: 12480, f: (n: number) => `$${Math.round(n).toLocaleString('en-US')}`, delta: '+18%', data: [4, 5, 5, 7, 6, 8, 9, 8, 10, 12, 11, 13], color: '#a78bfa' },
+    { label: 'Installs', value: 8214, f: (n: number) => Math.round(n).toLocaleString('en-US'), delta: '+9%', data: [6, 7, 6, 8, 9, 9, 10, 11, 10, 12, 12, 13], color: '#22d3ee' },
     { label: 'ROAS', value: 1.92, f: (n: number) => `${n.toFixed(2)}×`, delta: '+0.3', data: [3, 4, 3, 5, 5, 6, 5, 7, 7, 8, 9, 9], color: '#34d399' },
   ];
   return (

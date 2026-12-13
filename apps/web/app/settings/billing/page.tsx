@@ -53,7 +53,7 @@ function BillingBody({ isOwner }: { isOwner: boolean }) {
       <p className="muted" style={{ marginTop: -6 }}>
         You are on <b style={{ color: 'var(--text)' }}>{current.name}</b>
         {billing.status && billing.plan !== 'free' && billing.renewsAt
-          ? `, ${billing.cancelsAtPeriodEnd ? 'ending' : 'renewing'} on ${new Date(billing.renewsAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`
+          ? `, ${billing.cancelsAtPeriodEnd ? 'ending' : 'renewing'} on ${new Date(billing.renewsAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
           : ''}
         .{billing.status === 'past_due' && <span className="error"> The last payment failed: update the card to keep the plan.</span>}
       </p>

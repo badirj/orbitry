@@ -67,7 +67,7 @@ export async function setup(
     return { status: res.status, json, headers: res.headers };
   }
 
-  return { handle, core, app, req, close: () => handle.close() };
+  return { handle, core, app, req, cookie: () => cookie, setCookie: (v: string) => void (cookie = v), close: () => handle.close() };
 }
 
 export function rcEvent(overrides: Record<string, unknown>) {

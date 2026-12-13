@@ -31,7 +31,7 @@ const startOfWeek = (d: Date) => {
 };
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-const hm = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const hm = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
 export default function CalendarPage() {
   return <Shell>{(me) => <Calendar canWrite={me.canWrite} />}</Shell>;
@@ -123,7 +123,7 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
     }
     // Optimistic: move the chip right away, the layout animation does the rest.
     setView((v) => v && { ...v, posts: v.posts.map((p) => (p.id === id ? { ...p, at: at.toISOString() } : p)) });
-    void run(() => api(`/posts/${id}/move`, { method: 'POST', body: { at: at.toISOString() } }), `Moved to ${at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`);
+    void run(() => api(`/posts/${id}/move`, { method: 'POST', body: { at: at.toISOString() } }), `Moved to ${at.toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`);
   }
 
   const queue = (id: string) =>

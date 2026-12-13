@@ -73,7 +73,7 @@ function Approvals({ canWrite }: { canWrite: boolean }) {
               <div className="grow">
                 <strong>{r.kind.replace(/[._]/g, ' ')}</strong>
                 <div className="muted" style={{ fontSize: 12.5 }}>
-                  Requested by {r.requestedByType === 'api_key' ? 'an agent' : r.requestedByType === 'system' ? 'a rule' : 'a teammate'} · {new Date(r.createdAt).toLocaleString()}
+                  Requested by {r.requestedByType === 'api_key' ? 'an agent' : r.requestedByType === 'system' ? 'a rule' : 'a teammate'} · {new Date(r.createdAt).toLocaleString('en-US')}
                 </div>
               </div>
               <span className={`badge ${r.status}`}>{r.status}</span>

@@ -121,6 +121,7 @@ describe('accounts', () => {
     t = await setup({ mailer });
     await signup('Owner@Studio.co');
     await t.req('POST', '/v1/auth/logout');
+    mailer.sent.length = 0; // the sign-up confirmation
     expect((await t.req('POST', '/v1/auth/forgot', { email: 'nobody@studio.co' })).json).toEqual({ sent: true });
     expect(mailer.sent).toHaveLength(0);
     await t.req('POST', '/v1/auth/forgot', { email: 'OWNER@studio.co' });
@@ -141,6 +142,7 @@ describe('accounts', () => {
     const mailer = memoryMailer();
     t = await setup({ mailer });
     await signup();
+    mailer.sent.length = 0; // the sign-up confirmation
     const res = await t.req('POST', '/v1/invites', { email: 'mate@studio.co', role: 'member' });
     expect(res.json.emailed).toBe(true);
     expect(mailer.sent[0]).toMatchObject({ to: 'mate@studio.co', subject: expect.stringMatching(/invited you to Studio/) });

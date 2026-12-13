@@ -12,6 +12,8 @@ import { useApps, useCurrentApp } from '@/lib/current-app';
 import { AppIcon } from '@/components/Logo';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { MarketMoves } from '@/components/MarketMoves';
+import { HomeSummary } from '@/components/HomeSummary';
+import { InfoTip } from '@/components/InfoTip';
 import { InsightIcon, type InsightLite } from '@/components/InsightIcon';
 import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
 
@@ -28,7 +30,35 @@ interface Home {
   openComments: number;
 }
 
-const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
+const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+const num = (n: number) => Math.round(n).toLocaleString('en-US');
+const PERIODS = [7, 14, 30, 90] as const;
+const DAYS_KEY = 'orbitry:home-days';
+const dayOf = (iso: string, plus = 0) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + plus);
+  return d;
+};
+const short = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const range = (a: Date, b: Date) => `${short(a)} – ${short(b)}`;
+
+/** Plain-words meaning of each number, shown behind the "i" on its card. */
+const EXPLAIN: Record<string, React.ReactNode> = {
+  revenue: <>Money your connected revenue sources report (purchases, subscriptions, ad revenue), in US dollars.</>,
+  spend: <>What you paid ad networks in this period. Rising spend is fine <b>when revenue rises with it</b>.</>,
+  roas: <><b>Return on ad spend</b>: revenue divided by ad spend. 1.5× means every $1 of ads came back as $1.50. Above 1× the ads pay for themselves.</>,
+  installs: <>First-time downloads from the App Store and Google Play.</>,
+  trials: <>Free trials started, from RevenueCat or Adapty.</>,
+  dau: <>People who opened the app on one day, the most recent day with data. Not a sum.</>,
+};
+const HINT: Record<string, string> = {
+  revenue: 'Total for the period',
+  spend: 'Paid to ad networks',
+  roas: 'Revenue for each $1 of ads',
+  installs: 'New downloads',
+  trials: 'Free trials started',
+  dau: 'People active in one day',
+};
 const greeting = () => {
   const h = new Date().getHours();
   return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -44,15 +74,20 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
   const toast = useToast();
   const { appId, app } = useCurrentApp(useApps());
   const [noticed, setNoticed] = useState<InsightLite[]>([]);
+  const [days, setDays] = useState<number>(14);
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(DAYS_KEY));
+    if (PERIODS.includes(saved as (typeof PERIODS)[number])) setDays(saved);
+  }, []);
   const [goals, setGoals] = useState<Goal[]>([]);
   const load = () => {
     api<{ data: Goal[] }>(`/goals${appId ? `?appId=${appId}` : ''}`).then((r) => setGoals(r.data)).catch(() => {});
     api<{ data: InsightLite[] }>(`/insights?status=open&limit=3${appId ? `&appId=${appId}` : ''}`).then((r) => setNoticed(r.data)).catch(() => {});
-    return api<Home>(`/home${appId ? `?appId=${appId}` : ''}`).then(setHome);
+    return api<Home>(`/home?days=${days}${appId ? `&appId=${appId}` : ''}`).then(setHome);
   };
   useEffect(() => {
     load().catch((e) => toast('err', e.message));
-  }, [appId]);
+  }, [appId, days]);
 
   async function tryDemo() {
     setBusy(true);
@@ -82,16 +117,27 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
         { key: 'revenue', label: 'Revenue', value: k.revenue!.total, prev: k.revenue!.previous, series: k.revenue!.series, fmt: usd, color: '#34d399' },
         { key: 'spend', label: 'Ad spend', value: k.spend!.total, prev: k.spend!.previous, series: k.spend!.series, fmt: usd, color: '#a78bfa', inverse: true },
         { key: 'roas', label: 'ROAS', value: roas, prev: roasPrev, series: roasSeries, fmt: (n) => `${n.toFixed(2)}×`, color: '#22d3ee' },
-        { key: 'installs', label: 'Installs', value: k.installs!.total, prev: k.installs!.previous, series: k.installs!.series, fmt: (n) => Math.round(n).toLocaleString(), color: '#f472b6' },
-        { key: 'trials', label: 'Trials started', value: k.trials_started!.total, prev: k.trials_started!.previous, series: k.trials_started!.series, fmt: (n) => Math.round(n).toLocaleString(), color: '#fbbf24' },
-        { key: 'dau', label: 'Active users', value: k.active_users!.total, prev: 0, series: k.active_users!.series, fmt: (n) => Math.round(n).toLocaleString(), color: '#60a5fa' },
+        { key: 'installs', label: 'Installs', value: k.installs!.total, prev: k.installs!.previous, series: k.installs!.series, fmt: num, color: '#f472b6' },
+        { key: 'trials', label: 'Trials started', value: k.trials_started!.total, prev: k.trials_started!.previous, series: k.trials_started!.series, fmt: num, color: '#fbbf24' },
+        { key: 'dau', label: 'Active users', value: k.active_users!.total, prev: 0, series: k.active_users!.series, fmt: num, color: '#60a5fa' },
       ]
     : [];
   const maxRevenue = Math.max(...home.apps.map((a) => a.revenue), 1);
+  const from = dayOf(home.period.from);
+  const to = dayOf(home.period.to);
+  const prevTo = dayOf(home.period.from, -1);
+  const prevFrom = dayOf(home.period.from, -home.period.days);
+  const labels = Array.from({ length: home.period.days }, (_, i) => short(dayOf(home.period.from, i)));
+  const lastActive = k.active_users ? k.active_users.series.findLastIndex((v) => v > 0) : -1;
+  const pickDays = (d: number) => {
+    localStorage.setItem(DAYS_KEY, String(d));
+    setDays(d);
+  };
+  const checklist = <SetupChecklist app={app ?? null} canWrite={canWrite} compact={Boolean(has)} />;
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end', marginTop: 8 }}>
+      <div className="home-head">
         <div className="grow">
           <motion.h1 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
             {greeting()}
@@ -100,9 +146,19 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
           <p className="muted row" style={{ margin: 0, gap: 8 }}>
             {app ? <AppIcon src={app.iconUrl} name={app.name} size={18} /> : null}
             <span>{app ? app.name : 'All apps'} ·</span>
-            Last {home.period.days} days · {home.period.from} – {home.period.to}, compared with the {home.period.days} days before
+            {range(from, to)}, compared with {range(prevFrom, prevTo)}
           </p>
         </div>
+        {has ? (
+          <div className="seg" role="tablist" aria-label="Period">
+            {PERIODS.map((d) => (
+              <button key={d} role="tab" aria-selected={days === d} className={days === d ? 'on' : ''} onClick={() => pickDays(d)}>
+                {days === d && <motion.span layoutId="home-days-pill" className="seg-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                <span style={{ position: 'relative' }}>{d} days</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
         {home.posting.streakWeeks > 0 && (
           <motion.div className="card streak" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', delay: 0.3 }} style={{ padding: '10px 14px' }}>
             <motion.span className="streak-flame" animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1.8 }}>
@@ -113,7 +169,8 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
         )}
       </div>
 
-      <SetupChecklist app={app ?? null} canWrite={canWrite} />
+      {!has && checklist}
+      {has ? <HomeSummary kpis={k} days={home.period.days} scope={app ? app.name : null} apps={home.apps} /> : null}
 
       {!has ? (
         <motion.div className="card glow" style={{ marginTop: 28, padding: 32, textAlign: 'center' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
@@ -152,19 +209,34 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
                 <span className="label">
                   <span style={{ width: 7, height: 7, borderRadius: 9, background: c.color, boxShadow: `0 0 10px ${c.color}` }} />
                   {c.label}
+                  <InfoTip label={`What ${c.label} means`}>{EXPLAIN[c.key]}</InfoTip>
                 </span>
                 <span className="value">
                   <CountUp value={c.value} format={c.fmt} />
                 </span>
-                <span className={`delta ${delta === null ? 'muted' : good ? 'up' : 'down'}`}>
-                  {delta === null ? 'latest day' : <>{delta > 0 ? <ArrowUp size={12} className="ico" /> : <ArrowDown size={12} className="ico" />} {Math.abs(delta).toFixed(1)}% vs previous</>}
+                <span className="kpi-hint">{HINT[c.key]}</span>
+                <span className="kpi-delta">
+                  {c.key === 'dau' ? (
+                    lastActive >= 0 ? <>on {labels[lastActive]}</> : 'no data yet'
+                  ) : delta === null ? (
+                    'nothing to compare with yet'
+                  ) : (
+                    <>
+                      <span className={`delta-pill ${good ? 'up' : 'down'}`}>
+                        {delta > 0 ? <ArrowUp size={11} /> : <ArrowDown size={11} />} {Math.abs(delta).toFixed(1)}%
+                      </span>
+                      vs {range(prevFrom, prevTo)}
+                    </>
+                  )}
                 </span>
-                <Sparkline data={c.series} color={c.color} id={c.key} />
+                <Sparkline data={c.series} color={c.color} id={c.key} labels={labels} format={c.fmt} />
               </Item>
             );
           })}
         </Stagger>
       )}
+
+      {has ? checklist : null}
 
       {goals.length > 0 && (
         <>
@@ -250,7 +322,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
                     <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       <div>{usd(a.revenue)}</div>
                       <div className="muted" style={{ fontSize: 12 }}>
-                        {usd(a.spend)} spend · {a.installs.toLocaleString()} installs
+                        {usd(a.spend)} spend · {num(a.installs)} installs
                       </div>
                     </div>
                   </div>
@@ -290,7 +362,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
               {home.upcoming.map((p) => (
                 <div key={p.id} className="row" style={{ alignItems: 'flex-start' }}>
                   <span className="badge scheduled" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {new Date(p.at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
+                    {new Date(p.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
                   </span>
                   <span className="grow" style={{ fontSize: 13 }}>{(p.title || p.caption).slice(0, 70)}</span>
                 </div>

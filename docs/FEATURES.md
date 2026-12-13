@@ -43,7 +43,7 @@ What Orbitry does today, what each part needs before it works on a real app, and
 
 | Feature | What it does | Status |
 | --- | --- | --- |
-| Home | KPIs with trends, goals strip, "Orbitry noticed" insights, upcoming posts, top posts, posting streak. Follows the app switcher. | Ready (numbers need sources) |
+| Home | "The short version": the period told in plain sentences (what you made, what ads cost and returned, installs and trials, which app earned most) with a warning when ad spend outgrows revenue. KPI cards explain themselves (an "i" on each, a one-line hint) and show the value of any day on hover. Pick 7, 14, 30 or 90 days. Goals, market moves, insights, upcoming posts, posting streak. Once numbers flow, the setup list shrinks to the next step. | Ready (numbers need sources) |
 | Apps and app page | App cards with 30-day numbers and each app's own colors and pattern. The app page has a hero with store links, KPIs, campaigns with ad-level detail, connections and attribution. | Ready |
 | Ad revenue | For apps that show ads: AppLovin MAX and AdMob earnings and impressions get their own group on the app page, with ad ARPDAU. ROAS counts ad revenue together with purchase revenue. | Needs keys |
 | Custom source | Drop a CSV on the app page or push rows from a script to bring in numbers from any tool. Re-uploading the same file counts it once. | Ready |
@@ -84,7 +84,7 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | Getting started | A 9-step checklist on Home that tracks what is set up. | Ready |
 | Demo sign-in | One-click demo account. Development only; off in production. | Development only |
 | Market moves | A feed on Home: competitors' new ads, version updates, price, name and screenshot changes, rating spikes, and keyword climbs, drops and top-10 entries. Each row links to the app or competitor. | Ready (needs competitors or keywords) |
-| Sign-up and sign-in | Email and password, "Continue with Google", and password reset by email (one-time link, valid 60 minutes). | Google and email need keys |
+| Sign-up and sign-in | Email and password, "Continue with Google", and password reset by email (one-time link, valid 60 minutes). New accounts get a welcome email with a link to confirm the address, and a banner until they do. | Google and email need keys |
 | Plans and billing | Free, Pro and Studio with limits on apps, data sources, teammates, competitors and visible market moves. Stripe Checkout to buy, the Stripe portal to change or cancel. Hitting a limit opens an upgrade dialog. Only in hosted mode: self-hosted has no plans or limits. | Needs Stripe keys |
 | Emails | Password resets and invites through Resend, in Orbitry's own template. Without a key they go to the server log. | Needs a Resend key |
 | Product pages | Landing page, pricing with a plan comparison, privacy policy and terms, changelog. | Ready (legal text needs review) |

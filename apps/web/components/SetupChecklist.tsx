@@ -39,10 +39,11 @@ const STEPS: Record<StepId, { title: string; body: string; icon: LucideIcon; cta
 const HIDE_KEY = 'orbitry:setup:hidden';
 
 /** Getting-started list on Home. Hides itself once everything is done, or when dismissed. */
-export function SetupChecklist({ app, canWrite }: { app: App | null; canWrite: boolean }) {
+export function SetupChecklist({ app, canWrite, compact = false }: { app: App | null; canWrite: boolean; compact?: boolean }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [hidden, setHidden] = useState(true);
   const [showDone, setShowDone] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     setHidden(localStorage.getItem(HIDE_KEY) === '1');
     api<Status>('/setup').then(setStatus).catch(() => {});
@@ -50,14 +51,16 @@ export function SetupChecklist({ app, canWrite }: { app: App | null; canWrite: b
   if (!status || hidden || !canWrite || status.done === status.total) return null;
 
   const next = status.steps.find((s) => !s.done);
-  const open = status.steps.filter((s) => !s.done);
+  const allOpen = status.steps.filter((s) => !s.done);
+  // Once numbers are flowing, the list shrinks to the next step so it does not push them down.
+  const open = compact && !showAll ? allOpen.slice(0, 1) : allOpen;
   const done = status.steps.filter((s) => s.done);
   const pct = status.done / status.total;
   const R = 22;
   const C = 2 * Math.PI * R;
 
   return (
-    <motion.section className="card setup" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 28 }}>
+    <motion.section className={`card setup ${compact ? 'compact' : ''}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 28 }}>
       <header className="setup-head">
         <svg width="56" height="56" viewBox="0 0 56 56" className="setup-ring" aria-hidden>
           <circle cx="28" cy="28" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
@@ -135,7 +138,12 @@ export function SetupChecklist({ app, canWrite }: { app: App | null; canWrite: b
         </AnimatePresence>
       </ol>
 
-      {done.length > 0 && (
+      {compact && allOpen.length > 1 && (
+        <button className="ghost setup-toggle setup-more" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
+          <ChevronDown size={14} className={showAll ? 'rot' : ''} /> {showAll ? 'Show only the next step' : `Show the other ${allOpen.length - 1} steps`}
+        </button>
+      )}
+      {done.length > 0 && (!compact || showAll) && (
         <>
           <button className="ghost setup-toggle" onClick={() => setShowDone(!showDone)} aria-expanded={showDone}>
             <ChevronDown size={14} className={showDone ? 'rot' : ''} /> {done.length} done

@@ -9,6 +9,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-13-clearer-home',
+    date: '2026-12-13',
+    title: 'A Home that explains itself',
+    tag: 'Improved',
+    points: [
+      '"The short version" tells your numbers in plain sentences, and warns when ad spend grows faster than revenue.',
+      'Every number has an "i" that says what it means. Move over a chart to see any single day.',
+      'Pick 7, 14, 30 or 90 days.',
+      'New accounts confirm their email, which also keeps someone else from claiming it.',
+    ],
+  },
+  {
     id: '2026-12-12-market-moves',
     date: '2026-12-12',
     title: 'Market moves, plans and Google sign-in',

@@ -13,10 +13,11 @@ import { AppSwitcher } from './AppSwitcher';
 import { CommandPalette, NAV } from './CommandPalette';
 import { ToastProvider } from './Toast';
 import { SideExtras, UpgradeDialog } from './Plan';
+import { VerifyBanner } from './VerifyBanner';
 import { useBilling } from '@/lib/billing';
 
 export interface Me {
-  user: { email: string; name: string | null } | null;
+  user: { email: string; name: string | null; emailVerified?: boolean } | null;
   workspaces: { id: string; name: string; role: string }[] | null;
   workspaceId: string;
   canWrite: boolean;
@@ -39,6 +40,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
   const router = useRouter();
   const apps = useApps();
   const { app: currentApp } = useCurrentApp(apps);
+  const cloud = useBilling()?.cloud ?? false;
   // No apps yet: start with onboarding, except on setup pages.
   const needsOnboarding = !!me?.canWrite && apps?.length === 0 && !/^\/(settings|agents|connectors|approvals)/.test(path);
   useEffect(() => {
@@ -161,6 +163,7 @@ export function Shell({ children }: { children: (me: Me) => React.ReactNode }) {
                   {page.section}
                 </div>
               )}
+              {me?.user && me.user.emailVerified === false && cloud && <VerifyBanner email={me.user.email} />}
               {me && !needsOnboarding ? children(me) : <Skeleton />}
             </motion.div>
           </main>

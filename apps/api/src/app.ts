@@ -172,6 +172,11 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     return c.json({ userId: res.userId });
   });
 
+  app.post('/v1/auth/verify', async (c) => {
+    if (!loginLimiter(`ip:${clientIp(c)}`)) return c.json({ error: { code: 'rate_limited', message: 'Too many attempts. Try again later.' } }, 429);
+    return c.json(await core.auth.verifyEmail(await c.req.json()));
+  });
+
   // Stripe subscription events (signed; the raw body is needed for the signature).
   app.post('/billing/stripe', async (c) => c.json(await core.billing.handleWebhook(await c.req.text(), c.req.header('stripe-signature'))));
   app.post('/v1/auth/demo', async (c) => {
@@ -345,6 +350,11 @@ export function createApp(core: Core, opts: AppOptions = {}) {
     await core.auth.changePassword(actor.userId, token, await c.req.json());
     return c.body(null, 204);
   });
+  api.post('/me/verify-email', async (c) => {
+    const { actor } = userOf(c);
+    if (!loginLimiter(`verify:${actor.userId}`)) return c.json({ error: { code: 'rate_limited', message: 'We just sent one. Try again in 15 minutes.' } }, 429);
+    return c.json(await core.auth.resendVerification(actor.userId));
+  });
   api.post('/me/sign-out-others', async (c) => {
     const { actor, token } = userOf(c);
     await core.auth.revokeOtherSessions(actor.userId, token);
@@ -493,7 +503,10 @@ export function createApp(core: Core, opts: AppOptions = {}) {
   api.get('/moves', async (c) =>
     c.json(await core.moves.list(c.get('actor'), { days: c.req.query('days') ? Number(c.req.query('days')) : undefined, limit: c.req.query('limit') ? Number(c.req.query('limit')) : undefined })),
   );
-  api.get('/home', async (c) => c.json(await core.home.summary(c.get('actor'), 14, c.req.query('appId') || undefined)));
+  api.get('/home', async (c) => {
+    const days = Math.min(90, Math.max(7, Number(c.req.query('days')) || 14));
+    return c.json(await core.home.summary(c.get('actor'), days, c.req.query('appId') || undefined));
+  });
   api.get('/calendar', async (c) =>
     c.json(await core.calendar.view(c.get('actor'), { from: c.req.query('from') ?? '', to: c.req.query('to') ?? '', appId: c.req.query('appId') })),
   );

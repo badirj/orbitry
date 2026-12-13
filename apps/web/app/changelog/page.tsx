@@ -17,7 +17,7 @@ export default function ChangelogPage() {
             {CHANGELOG.map((c, i) => (
               <motion.article key={c.id} className="change" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <div className="change-date">
-                  {new Date(`${c.date}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                  {new Date(`${c.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </div>
                 <div className="card change-body">
                   <div className="row" style={{ gap: 10 }}>

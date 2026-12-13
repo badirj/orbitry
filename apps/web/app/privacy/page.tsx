@@ -1,6 +1,6 @@
 import { LegalPage } from '@/components/Marketing';
 
-export const metadata = { title: 'Privacy Policy · Orbitry' };
+export const metadata = { title: 'Privacy Policy' };
 
 export default function PrivacyPage() {
   return (

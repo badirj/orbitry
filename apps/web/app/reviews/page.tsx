@@ -116,7 +116,7 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
                 <Stars n={r.rating} /> {r.title && <strong style={{ marginLeft: 6 }}>{r.title}</strong>}
               </div>
               <span className="muted">
-                {r.provider === 'google-play' ? 'Google Play' : 'App Store'} · {r.territory ?? ''} {r.appVersion ? `v${r.appVersion}` : ''} · {new Date(r.reviewedAt).toLocaleDateString()}
+                {r.provider === 'google-play' ? 'Google Play' : 'App Store'} · {r.territory ?? ''} {r.appVersion ? `v${r.appVersion}` : ''} · {new Date(r.reviewedAt).toLocaleDateString('en-US')}
               </span>
             </div>
             <p>{r.body}</p>

@@ -9,6 +9,7 @@ import { newId, randomString } from '../ids';
 
 const SESSION_DAYS = 30;
 const RESET_MINUTES = 60;
+const VERIFY_HOURS = 48;
 
 export const signupInput = z.object({
   email: z.email().transform((s) => s.toLowerCase()),
@@ -23,7 +24,7 @@ export const loginInput = z.object({
 });
 
 export interface SessionInfo {
-  user: { id: string; email: string; name: string | null };
+  user: { id: string; email: string; name: string | null; emailVerified: boolean };
   workspaces: { id: string; name: string; role: Role }[];
   actor: Actor & { type: 'user' };
 }
@@ -40,6 +41,18 @@ export function authService(ctx: CoreContext) {
     const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
     await db.insert(tables.sessions).values({ id: sha256(token), userId, expiresAt });
     return { token, expiresAt };
+  }
+
+  /** Email a one-time link that confirms the address. Doubles as the welcome email. */
+  async function sendVerification(user: { id: string; email: string; name: string | null }, welcome: boolean) {
+    const token = `orbv_${randomString(40)}`;
+    await db.insert(tables.emailVerifications).values({ id: sha256(token), userId: user.id, email: user.email, expiresAt: new Date(Date.now() + VERIFY_HOURS * 3_600_000) });
+    await ctx.mailer.send({
+      to: user.email,
+      subject: welcome ? 'Welcome to Orbitry: confirm your email' : 'Confirm your email for Orbitry',
+      text: `${welcome ? `Welcome${user.name ? `, ${user.name.split(' ')[0]}` : ''}. ` : ''}Confirm that this is your email so you can get password resets, invites and alerts here.\n\nThe link works once, for ${VERIFY_HOURS} hours. If you did not sign up for Orbitry, ignore this email.`,
+      action: { label: 'Confirm my email', url: `${ctx.appUrl}/verify-email?token=${token}` },
+    });
   }
 
   return {
@@ -65,6 +78,7 @@ export function authService(ctx: CoreContext) {
         await tx.insert(tables.workspaces).values({ id: workspaceId, name: input.workspaceName });
         await tx.insert(tables.memberships).values({ workspaceId, userId, role: 'owner' });
       });
+      await sendVerification({ id: userId, email: input.email, name: input.name ?? null }, true).catch(() => {});
       return { userId, workspaceId, ...(await createSession(userId)) };
     },
 
@@ -138,7 +152,23 @@ export function authService(ctx: CoreContext) {
       let [user] = await db.select().from(tables.users).where(eq(tables.users.googleSub, info.sub));
       if (!user) {
         [user] = await db.select().from(tables.users).where(eq(tables.users.email, email));
-        if (user) await db.update(tables.users).set({ googleSub: info.sub, name: user.name ?? info.name ?? null }).where(eq(tables.users.id, user.id));
+        if (user) {
+          // The email owner just proved it through Google. If the account was made with a password
+          // by someone who never confirmed the email, that password and its sessions are not theirs.
+          const unproven = !user.emailVerifiedAt;
+          await db
+            .update(tables.users)
+            .set({
+              googleSub: info.sub,
+              name: user.name ?? info.name ?? null,
+              emailVerifiedAt: new Date(),
+              ...(unproven ? { passwordHash: await hashPassword(randomString(32)) } : {}),
+            })
+            .where(eq(tables.users.id, user.id));
+          if (unproven) await db.delete(tables.sessions).where(eq(tables.sessions.userId, user.id));
+        }
+      } else if (!user.emailVerifiedAt) {
+        await db.update(tables.users).set({ emailVerifiedAt: new Date() }).where(eq(tables.users.id, user.id));
       }
       let created = false;
       if (!user) {
@@ -149,7 +179,7 @@ export function authService(ctx: CoreContext) {
         const first = info.name?.split(' ')[0];
         await db.transaction(async (tx) => {
           // No password: this account signs in with Google until a reset sets one.
-          await tx.insert(tables.users).values({ id: userId, email, name: info.name ?? null, googleSub: info.sub, passwordHash: await hashPassword(randomString(32)) });
+          await tx.insert(tables.users).values({ id: userId, email, name: info.name ?? null, googleSub: info.sub, emailVerifiedAt: new Date(), passwordHash: await hashPassword(randomString(32)) });
           await tx.insert(tables.workspaces).values({ id: workspaceId, name: first ? `${first}'s studio` : 'My workspace' });
           await tx.insert(tables.memberships).values({ workspaceId, userId, role: 'owner' });
         });
@@ -181,9 +211,31 @@ export function authService(ctx: CoreContext) {
       const [row] = await db.select().from(tables.passwordResets).where(eq(tables.passwordResets.id, sha256(input.token)));
       if (!row || row.usedAt || row.expiresAt < new Date()) throw badRequest('This reset link has expired or was already used: ask for a new one');
       await db.update(tables.passwordResets).set({ usedAt: new Date() }).where(eq(tables.passwordResets.id, row.id));
-      await db.update(tables.users).set({ passwordHash: await hashPassword(input.password) }).where(eq(tables.users.id, row.userId));
+      // The link went to the inbox, so the email is proven too.
+      await db.update(tables.users).set({ passwordHash: await hashPassword(input.password), emailVerifiedAt: new Date() }).where(eq(tables.users.id, row.userId));
       await db.delete(tables.sessions).where(eq(tables.sessions.userId, row.userId));
       return { userId: row.userId, ...(await createSession(row.userId)) };
+    },
+
+    /** Confirm the email from the link we sent. */
+    async verifyEmail(raw: unknown) {
+      const { token } = z.object({ token: z.string().min(10) }).parse(raw);
+      const [row] = await db.select().from(tables.emailVerifications).where(eq(tables.emailVerifications.id, sha256(token)));
+      if (!row || row.usedAt || row.expiresAt < new Date()) throw badRequest('This link has expired or was already used: send a new one from the banner in Orbitry');
+      const [user] = await db.select().from(tables.users).where(eq(tables.users.id, row.userId));
+      if (!user || user.email !== row.email) throw badRequest('This link is for an email this account no longer uses');
+      await db.update(tables.emailVerifications).set({ usedAt: new Date() }).where(eq(tables.emailVerifications.id, row.id));
+      await db.update(tables.users).set({ emailVerifiedAt: new Date() }).where(eq(tables.users.id, user.id));
+      return { verified: true, email: user.email };
+    },
+
+    /** Send the confirmation link again. */
+    async resendVerification(userId: string) {
+      const [user] = await db.select().from(tables.users).where(eq(tables.users.id, userId));
+      if (!user) throw unauthorized('Sign in again');
+      if (user.emailVerifiedAt || user.email === DEMO_EMAIL) return { sent: false, verified: true };
+      await sendVerification(user, false);
+      return { sent: true, verified: false };
     },
 
     async logout(token: string) {
@@ -243,7 +295,7 @@ export function authService(ctx: CoreContext) {
       if (!active) throw badRequest('User has no workspace');
 
       return {
-        user: { id: row.user.id, email: row.user.email, name: row.user.name },
+        user: { id: row.user.id, email: row.user.email, name: row.user.name, emailVerified: Boolean(row.user.emailVerifiedAt) || row.user.email === DEMO_EMAIL },
         workspaces,
         actor: { type: 'user', userId: row.user.id, workspaceId: active.id, role: active.role },
       };

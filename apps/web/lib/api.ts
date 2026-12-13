@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 /** Pages that work signed out: a 401 there is expected, not a reason to redirect. */
-const PUBLIC_PAGES = /^\/(login|forgot-password|reset-password|invite|site|pricing|privacy|terms)(\/|$)/;
+const PUBLIC_PAGES = /^\/(login|forgot-password|reset-password|verify-email|invite|site|pricing|privacy|terms)(\/|$)/;
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
@@ -42,7 +42,7 @@ export const fmt = {
   num: (v?: number | null) => (v === undefined || v === null ? '–' : Math.round(v).toLocaleString('en-US')),
   pct: (v?: number | null) => (v === undefined || v === null ? '–' : `${(v * 100).toFixed(1)}%`),
   ratio: (v?: number | null) => (v === undefined || v === null ? '–' : `${v.toFixed(2)}×`),
-  date: (v?: string | null) => (v ? new Date(v).toLocaleString() : 'never'),
+  date: (v?: string | null) => (v ? new Date(v).toLocaleString('en-US') : 'never'),
   ago: (v?: string | null) => {
     if (!v) return 'never';
     const s = Math.max(0, (Date.now() - new Date(v).getTime()) / 1000);
