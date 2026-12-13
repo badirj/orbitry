@@ -39,6 +39,8 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
 export const fmt = {
   usd: (v?: number | null) =>
     v === undefined || v === null ? '–' : v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+  usd2: (v?: number | null) =>
+    v === undefined || v === null ? '–' : v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   num: (v?: number | null) => (v === undefined || v === null ? '–' : Math.round(v).toLocaleString('en-US')),
   pct: (v?: number | null) => (v === undefined || v === null ? '–' : `${(v * 100).toFixed(1)}%`),
   ratio: (v?: number | null) => (v === undefined || v === null ? '–' : `${v.toFixed(2)}×`),

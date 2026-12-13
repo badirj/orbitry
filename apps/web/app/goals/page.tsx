@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useApps, useCurrentApp } from '@/lib/current-app';
 import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
+import { PageHead } from '@/components/PageGuide';
 
 const METRICS = [
   { id: 'revenue', label: 'Revenue', hint: 'at least', unit: '$' },
@@ -50,17 +51,17 @@ function Goals({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Goals</h1>
-          <p className="muted">Monthly targets and budgets. Orbitry projects where {monthName} will land at the last 7 days’ pace and warns you while there is still time to act.</p>
-        </div>
+      <PageHead
+        title="Goals"
+        lead={<>Monthly targets for revenue, installs or ad spend. Orbitry projects where {monthName} will land at the last 7 days’ pace and warns you while there is still time to act.</>}
+        guide={{ id: 'goals', steps: [{ title: 'Set a target', body: 'Revenue, installs, trials, ROAS or a spend budget, for one app or all of them.' }, { title: 'See where the month lands', body: 'Every day the month’s end is projected from the last 7 days’ pace.' }, { title: 'Get warned early', body: 'On track, at risk or off track, so you can change something mid-month, not after it.' }] }}
+      >
         {canWrite && !adding && (
           <button className="primary" onClick={() => setAdding(true)}>
             <Plus size={15} /> New goal
           </button>
         )}
-      </div>
+      </PageHead>
 
       {goals && goals.length > 0 && (
         <div className="goal-summary">

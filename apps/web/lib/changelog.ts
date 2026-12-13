@@ -9,6 +9,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-13-clearer-pages',
+    date: '2026-12-13',
+    title: 'Every page explains itself',
+    tag: 'Improved',
+    points: [
+      'Each page says what it is for, shows the services it reads from, and has a short "How this works".',
+      'Performance tells you which post, platform and weekday did best.',
+      'Reviews are tagged by topic (crashes, price, ads, login, ideas, praise), with a suggested reply for each, and say whether your rating is moving.',
+      'Empty pages show what will appear there and the one step to fill them.',
+      'Real logos for AdMob, Unity, Snapchat, Mixpanel, Stripe and Postiz. Rules and campaign numbers use plain names.',
+    ],
+  },
+  {
     id: '2026-12-13-clearer-home',
     date: '2026-12-13',
     title: 'A Home that explains itself',

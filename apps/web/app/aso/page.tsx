@@ -9,6 +9,7 @@ import { Item, Sparkline, Stagger, spring } from '@/components/motion';
 import { Shell, type Me } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { PageHead } from '@/components/PageGuide';
 
 interface App { id: string; name: string; iosAppStoreId: string | null; iconUrl: string | null }
 interface Keyword {
@@ -165,11 +166,12 @@ function Aso({ me }: { me: Me }) {
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>App Store</h1>
-          <p className="muted">Where you rank for the searches that matter, against your competitors, and what they change on their listings.</p>
-        </div>
+      <PageHead
+        title="App Store"
+        lead="Where your app shows up when people search the App Store, how that moves, and what competitors change on their listings."
+        sources={['app-store-connect']}
+        guide={{ id: 'aso', steps: [{ title: 'Add the searches you want to win', body: 'The words people type to find apps like yours. Orbitry suggests more from your listing.' }, { title: 'Ranks are checked every day', body: 'Per country. Most installs from search go to the top 10, so that is the line to cross.' }, { title: 'Watch competitors’ listings', body: 'New versions, titles, prices and rating moves show up in the changes feed.' }] }}
+      >
         {apps && apps.length > 0 && (
           <div className="row" style={{ gap: 8 }}>
             <select value={appId} onChange={(e) => setAppId(e.target.value)} aria-label="App">
@@ -191,7 +193,7 @@ function Aso({ me }: { me: Me }) {
             )}
           </div>
         )}
-      </div>
+      </PageHead>
 
       {apps && apps.length === 0 && (
         <div className="card notice" style={{ marginTop: 16 }}>

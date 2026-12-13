@@ -10,6 +10,7 @@ import { Shell } from '@/components/Shell';
 import { api, fmt } from '@/lib/api';
 import { AttributionPanel } from '@/components/AttributionPanel';
 import { AppIcon, BrandLogo } from '@/components/Logo';
+import { InfoTip } from '@/components/InfoTip';
 import { AppMetrics, type Overview } from '@/components/AppMetrics';
 import { AppSettings } from '@/components/AppSettings';
 import { CustomImport } from '@/components/CustomImport';
@@ -173,7 +174,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
 
       {campaigns.length > 0 && (
         <>
-          <h2>Campaigns</h2>
+          <h2 id="campaigns">Campaigns</h2>
           {actionMsg && <p className="muted">{actionMsg}</p>}
           <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
             <table>
@@ -184,8 +185,8 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                   <th className="n">Daily budget</th>
                   <th className="n">Spend</th>
                   <th className="n">Installs</th>
-                  <th className="n">CPI</th>
-                  <th className="n">CTR</th>
+                  <th className="n">CPI <InfoTip>Cost per install: spend divided by installs from the ad. Lower is better.</InfoTip></th>
+                  <th className="n">CTR <InfoTip>Click-through rate: the share of people who saw the ad and tapped it. Around 1% is normal; under 0.5% means the ad is not landing.</InfoTip></th>
                   {canWrite && <th />}
                 </tr>
               </thead>
@@ -205,7 +206,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
                     <td className="n">{fmt.usd(c.dailyBudget)}</td>
                     <td className="n">{fmt.usd(c.performance.spend)}</td>
                     <td className="n">{fmt.num(c.performance.installs)}</td>
-                    <td className="n">{c.performance.cpi === null ? '–' : `${c.performance.cpi.toFixed(2)}`}</td>
+                    <td className="n">{c.performance.cpi === null ? '–' : fmt.usd2(c.performance.cpi)}</td>
                     <td className="n">{fmt.pct(c.performance.ctr)}</td>
                     {canWrite && (
                       <td style={{ whiteSpace: 'nowrap' }}>

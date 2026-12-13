@@ -9,6 +9,7 @@ import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { VideoStudio } from '@/components/VideoStudio';
+import { PageHead } from '@/components/PageGuide';
 
 interface Asset { id: string; name: string; kind: 'video' | 'image'; size: number; createdAt: string }
 interface Target { id: string; provider: string; connectionId: string; status: string; url: string | null; error: string | null; metrics: { views?: number | null; likes?: number | null; comments?: number | null } | null }
@@ -103,8 +104,12 @@ function Content({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <h1>Content</h1>
-      <p className="muted">Upload a video once, publish it to YouTube, Instagram, TikTok and anything Postiz reaches.</p>
+      <PageHead
+        title="Content"
+        lead="Upload a video once and publish it to YouTube, Instagram, TikTok and anything Postiz reaches."
+        sources={['youtube', 'instagram', 'tiktok-content', 'postiz']}
+        guide={{ id: 'content', steps: [{ title: 'Connect your channels', body: 'YouTube, Instagram and TikTok directly, or 30+ more through Postiz.' }, { title: 'Upload and write once', body: 'One video and one caption. Orbitry fits it to each platform.' }, { title: 'Publish now or schedule', body: 'Scheduled posts go on the Calendar; their numbers show in Performance.' }] }}
+      />
 
       {canWrite && (
         <>

@@ -9,6 +9,7 @@ import { CountUp, Item, Sparkline, Stagger, spring } from '@/components/motion';
 import { Shell, type Me } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { PageHead } from '@/components/PageGuide';
 
 interface StoreApp {
   iosAppStoreId: string;
@@ -175,11 +176,12 @@ function Competitors({ me }: { me: Me }) {
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Competitors</h1>
-          <p className="muted">Every ad your competitors run on Meta and TikTok. Ads that keep running for 30+ days are the ones that make money.</p>
-        </div>
+      <PageHead
+        title="Competitors"
+        lead="Every ad your competitors run on Meta and TikTok, and how long each one keeps running. An ad that runs for 30 days or more is almost always making money."
+        sources={['meta-ad-library', 'tiktok-ad-library']}
+        guide={{ id: 'competitors', steps: [{ title: 'Pick your competitors', body: 'Search the store by name, or take the apps Orbitry finds in your category.' }, { title: 'Ads are scanned every day', body: 'New ads, stopped ads and how long each has run come from the Meta and TikTok ad libraries.' }, { title: 'Learn from what lasts', body: 'Sort by days running. The long runners show the hooks, formats and offers that work in your market.' }] }}
+      >
         {me.canWrite && (
           <div className="row" style={{ gap: 8 }}>
             <button className="ghost" onClick={() => setFinder((f) => !f)}>
@@ -190,7 +192,7 @@ function Competitors({ me }: { me: Me }) {
             </button>
           </div>
         )}
-      </div>
+      </PageHead>
 
       {list && !list.libraries && (
         <motion.div className="card notice" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ marginTop: 16 }}>

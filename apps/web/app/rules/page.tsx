@@ -4,6 +4,7 @@ import { Eye, Trash2, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
+import { PageHead } from '@/components/PageGuide';
 
 interface Rule {
   id: string;
@@ -20,6 +21,16 @@ interface Preview {
 }
 
 const OPS: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤' };
+/** Plain names for the campaign numbers a rule can watch. */
+const METRICS: Record<string, string> = {
+  cpi: 'Cost per install',
+  spend: 'Spend',
+  ad_installs: 'Installs from ads',
+  ctr: 'Click-through rate',
+  cpm: 'Cost per 1,000 views',
+  clicks: 'Clicks',
+  impressions: 'Ad views',
+};
 
 export default function RulesPage() {
   return <Shell>{(me) => <Rules canWrite={me.canWrite} />}</Shell>;
@@ -71,8 +82,12 @@ function Rules({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <h1>Rules</h1>
-      <p className="muted">Checked every hour after syncs, on active campaigns. Budget increases still wait in Approvals unless your guardrails say otherwise.</p>
+      <PageHead
+        title="Rules"
+        lead="If-this-then-that rules for your ad campaigns, checked every hour after fresh numbers arrive. Budget increases still wait in Approvals unless your guardrails allow them."
+        sources={['google-ads', 'meta-ads', 'tiktok-ads', 'apple-ads']}
+        guide={{ id: 'rules', steps: [{ title: 'Pick a condition', body: 'For example: cost per install above $3 over the last 3 days, once at least $50 was spent.' }, { title: 'Pick what happens', body: 'Pause the campaign, change its budget, or just send you a notice.' }, { title: 'Checked every hour', body: 'Only on active campaigns, right after each sync. Every run is logged.' }] }}
+      />
       {error && <p className="error">{error}</p>}
       <div className="list" style={{ marginTop: 16 }}>
         {rules.map((r) => (
@@ -83,7 +98,7 @@ function Rules({ canWrite }: { canWrite: boolean }) {
                 <strong>{r.name}</strong>
                 <div className="rule-line">
                   <span className="tok kw">If</span>
-                  <span className="tok">{r.condition.metric} {OPS[r.condition.op]} {r.condition.value}</span>
+                  <span className="tok">{METRICS[r.condition.metric] ?? r.condition.metric} {OPS[r.condition.op]} {r.condition.value}</span>
                   <span className="tok kw">over</span>
                   <span className="tok">{r.condition.windowDays} days</span>
                   <span className="tok kw">with</span>
@@ -131,7 +146,7 @@ function Rules({ canWrite }: { canWrite: boolean }) {
             <label>Name<input name="name" required placeholder="Pause expensive campaigns" /></label>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <span className="tok kw" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>If</span>
-              <label>Metric<select name="metric" defaultValue="cpi">{['cpi', 'spend', 'ad_installs', 'ctr', 'cpm', 'clicks', 'impressions'].map((m) => <option key={m}>{m}</option>)}</select></label>
+              <label>Metric<select name="metric" defaultValue="cpi">{Object.entries(METRICS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label>Is<select name="op" defaultValue="gt">{Object.entries(OPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label>Value<input name="value" type="number" step="any" required /></label>
               <label>Window (days)<input name="windowDays" type="number" min={1} max={30} defaultValue={3} /></label>

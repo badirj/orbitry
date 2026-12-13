@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BrandLogo } from '@/components/Logo';
 import { Item, Stagger } from '@/components/motion';
+import { PageHead } from '@/components/PageGuide';
 import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -103,11 +104,24 @@ function Agents({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <h1>AI agents</h1>
-      <p className="muted">
-        Orbitry is an MCP server. Connect Claude, Cursor or any MCP client and it can read your metrics, draft content, track competitors and propose changes. Spend and publishing changes wait in{' '}
-        <Link href="/approvals">Approvals</Link> under your <Link href="/settings/guardrails">guardrails</Link>.
-      </p>
+      <PageHead
+        title="AI agents"
+        lead={
+          <>
+            Let Claude, Cursor or any MCP client work on your growth: read your numbers, draft posts, track competitors and propose changes. Anything that spends money or publishes waits in{' '}
+            <Link href="/approvals">Approvals</Link> under your <Link href="/settings/guardrails">guardrails</Link>.
+          </>
+        }
+        sources={['claude', 'cursor']}
+        guide={{
+          id: 'agents',
+          steps: [
+            { title: 'Pick your client', body: 'Claude, Cursor, or anything that speaks MCP. Orbitry is an MCP server.' },
+            { title: 'Paste one line', body: 'Orbitry makes a key and shows exactly where it goes. The key is shown only once.' },
+            { title: 'Ask in plain words', body: '“Which campaign has the worst cost per install this week?” The agent reads your data and answers.' },
+          ],
+        }}
+      />
 
       <h2>Connected</h2>
       {keys && connected.length === 0 && <p className="muted">No agent has connected yet.</p>}

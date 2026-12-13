@@ -8,6 +8,7 @@ import { Item, Stagger } from '@/components/motion';
 import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { PageHead } from '@/components/PageGuide';
 
 interface CalPost {
   id: string;
@@ -137,13 +138,11 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
   const today = new Date();
   return (
     <>
-      <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
-        <div className="grow">
-          <h1>Calendar</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            Drag posts between days and slots. Slots follow {view.posting.timezone}; times shown in your timezone.
-          </p>
-        </div>
+      <PageHead
+        title="Calendar"
+        lead={<>Every planned and published post, week by week. Drag a post to another day or slot to move it. Slots follow {view.posting.timezone}; times show in your time zone.</>}
+        guide={{ id: 'calendar', steps: [{ title: 'Set your posting slots', body: 'The times you like to post. New posts take the next free slot.' }, { title: 'Drag to reschedule', body: 'Move a post to another day or slot and it publishes at the new time.' }, { title: 'See what went out', body: 'Published posts link to the live post, and their numbers show in Performance.' }] }}
+      >
         <button className="ghost" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week">
           <ChevronLeft size={16} />
         </button>
@@ -152,7 +151,7 @@ function Calendar({ canWrite }: { canWrite: boolean }) {
           <ChevronRight size={16} />
         </button>
         {canWrite && <button onClick={() => setShowSlots((s) => !s)}>Posting slots</button>}
-      </div>
+      </PageHead>
 
       <AnimatePresence>
         {showSlots && <SlotEditor posting={view.posting} onSaved={() => (setShowSlots(false), load())} />}

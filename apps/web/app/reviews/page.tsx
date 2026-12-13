@@ -1,8 +1,9 @@
 'use client';
 
 import { MessageSquareReply, Star } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BrandLogo } from '@/components/Logo';
+import { EmptyGuide, PageHead, ShortVersion } from '@/components/PageGuide';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
 
@@ -20,7 +21,38 @@ interface Review {
 }
 interface Result {
   data: Review[];
-  summary: { total: number; averageRating: number | null; byRating: Record<string, number> };
+  summary: {
+    total: number;
+    averageRating: number | null;
+    byRating: Record<string, number>;
+    unanswered?: number;
+    previous?: { total: number; averageRating: number | null };
+  };
+}
+
+/**
+ * What a review is about, found by plain keywords (no AI). Lets you see at a glance whether people
+ * complain about crashes or price, and filter to one topic to reply to them together.
+ */
+const TOPICS = [
+  { id: 'bugs', label: 'Bugs and crashes', replyLabel: 'Sorry, please update', color: '#f87171', re: /crash|bug|freez|froze|broken|glitch|stuck|\blag|not working|doesn.?t work|won.?t (open|load)|error/i,
+    reply: 'Sorry about this. We fixed several issues in the latest update, so please update the app. If it still happens, write to us from Settings and we will look at it right away.' },
+  { id: 'price', label: 'Price and subscription', replyLabel: 'Explain the pricing', color: '#fbbf24', re: /price|expensive|subscription|paywall|\bpay|refund|charg|trial|cost|money|premium/i,
+    reply: 'Thanks for the honest feedback on pricing. The free version keeps the core features, and you can cancel a subscription any time in your store settings. Write to us if you were charged by mistake.' },
+  { id: 'ads', label: 'Ads', replyLabel: 'About the ads', color: '#fb923c', re: /\bads?\b|advert/i,
+    reply: 'Thanks for telling us. We are reducing how often ads show, and Premium removes them completely.' },
+  { id: 'account', label: 'Login and data', replyLabel: 'Offer to restore', color: '#60a5fa', re: /log ?in|sign ?in|account|password|sync|lost (my |all )?(data|progress)/i,
+    reply: 'Sorry for the trouble with your account. Please write to us from Settings with the email you signed up with and we will restore it.' },
+  { id: 'request', label: 'Feature requests', replyLabel: 'Idea noted', color: '#22d3ee', re: /please add|wish|would be (nice|great)|feature|should have|missing|add (a|an|the|more)/i,
+    reply: 'Thanks for the idea. We have added it to our list and will let you know in the release notes when it ships.' },
+  { id: 'praise', label: 'Praise', replyLabel: 'Thank you', color: '#34d399', re: /love|great|amazing|best|awesome|helpful|perfect|excellent/i, minRating: 4,
+    reply: 'Thank you so much! Reviews like yours keep us going.' },
+] as const;
+type TopicId = (typeof TOPICS)[number]['id'];
+
+function topicsOf(r: Review): TopicId[] {
+  const text = `${r.title ?? ''} ${r.body}`;
+  return TOPICS.filter((t) => t.re.test(text) && (!('minRating' in t) || r.rating >= t.minRating)).map((t) => t.id);
 }
 
 const LIMIT: Record<string, number> = { 'google-play': 350, 'app-store-connect': 5970 };
@@ -34,6 +66,10 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
   const [res, setRes] = useState<Result | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [topic, setTopic] = useState<TopicId | null>(null);
+  const tagged = useMemo(() => (res?.data ?? []).map((r) => ({ r, topics: topicsOf(r) })), [res]);
+  const counts = useMemo(() => Object.fromEntries(TOPICS.map((t) => [t.id, tagged.filter((x) => x.topics.includes(t.id)).length])), [tagged]);
+  const shown = topic ? tagged.filter((x) => x.topics.includes(topic)) : tagged;
 
   const load = () => {
     const q = new URLSearchParams({ days: filter.days, limit: '100' });
@@ -61,9 +97,21 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <h1>Reviews</h1>
-      <p className="muted">App Store and Google Play reviews in one place. Replies post to the store.</p>
-      {res && (
+      <PageHead
+        title="Reviews"
+        lead="What people write about your apps in the App Store and Google Play, sorted by topic. Replies post straight to the store."
+        sources={['app-store-connect', 'google-play']}
+        guide={{
+          id: 'reviews',
+          steps: [
+            { title: 'Reviews arrive with each sync', body: 'From App Store Connect and Google Play, for every app you connected.' },
+            { title: 'Topics are spotted for you', body: 'Crashes, price, ads, login and feature requests are tagged from the words people use, so you can reply to one kind at a time.' },
+            { title: 'Reply in one click', body: 'Start from a suggested reply, make it yours and post it. People often raise their rating after a reply.' },
+          ],
+        }}
+      />
+      {res && res.summary.total > 0 && <ShortVersion lines={summaryLines(res, filter.days, counts)} />}
+      {res && res.summary.total > 0 && (
         <div className="card review-summary">
           <div>
             <div className="big-rating">{res.summary.averageRating ?? '–'}</div>
@@ -99,21 +147,51 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
           <input className="switch" type="checkbox" checked={filter.unanswered} onChange={(e) => setFilter({ ...filter, unanswered: e.target.checked })} /> Unanswered only
         </label>
       </div>
+      {tagged.length > 0 && (
+        <div className="chips" style={{ marginBottom: 12 }}>
+          <button className={`chip ${!topic ? 'on' : ''}`} onClick={() => setTopic(null)}>
+            All topics <span className="count">{tagged.length}</span>
+          </button>
+          {TOPICS.filter((t) => counts[t.id]).map((t) => (
+            <button key={t.id} className={`chip ${topic === t.id ? 'on' : ''}`} onClick={() => setTopic(topic === t.id ? null : t.id)}>
+              <span className="dot" style={{ background: t.color }} /> {t.label} <span className="count">{counts[t.id]}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {msg && <p className="muted">{msg}</p>}
-      {res && !res.data.length && (
+      {res && res.summary.total === 0 && (
+        <EmptyGuide
+          icon={Star}
+          title={`No reviews in the last ${filter.days} days`}
+          body="Reviews arrive with App Store Connect and Google Play syncs. Connect your store accounts on the app page and the newest reviews show up here, tagged by topic."
+          sources={['app-store-connect', 'google-play']}
+          action={{ href: '/apps', label: 'Connect a store' }}
+          secondary={filter.days !== '90' ? <button onClick={() => setFilter({ ...filter, days: '90' })}>Look at 90 days</button> : undefined}
+        />
+      )}
+      {res && res.summary.total > 0 && !shown.length && (
         <div className="empty">
           <span className="empty-icon"><Star size={20} /></span>
-          <b>No reviews match</b>
-          <p>Reviews come in with App Store Connect and Google Play syncs.</p>
+          <b>{filter.unanswered ? 'Every review here has a reply' : 'No reviews match'}</b>
+          <p>{filter.unanswered ? 'Nice work. Turn off “Unanswered only” to see them all.' : 'Try another rating or topic.'}</p>
         </div>
       )}
       <div className="list">
-        {res?.data.map((r) => (
+        {shown.map(({ r, topics }) => (
           <div key={r.id} className="card">
             <div className="row">
               <BrandLogo id={r.provider} size={28} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <Stars n={r.rating} /> {r.title && <strong style={{ marginLeft: 6 }}>{r.title}</strong>}
+                {topics.length > 0 && (
+                  <span className="topic-tags">
+                    {topics.map((id) => {
+                      const t = TOPICS.find((x) => x.id === id)!;
+                      return <span key={id} className="topic-tag" style={{ color: t.color }}>{t.label}</span>;
+                    })}
+                  </span>
+                )}
               </div>
               <span className="muted">
                 {r.provider === 'google-play' ? 'Google Play' : 'App Store'} · {r.territory ?? ''} {r.appVersion ? `v${r.appVersion}` : ''} · {new Date(r.reviewedAt).toLocaleDateString('en-US')}
@@ -132,6 +210,22 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
                   value={draft[r.id] ?? ''}
                   onChange={(e) => setDraft({ ...draft, [r.id]: e.target.value })}
                 />
+                {!draft[r.id] && (
+                  <div className="quick-replies">
+                    <span className="muted">Start from:</span>
+                    {(topics.length ? topics : r.rating >= 4 ? (['praise'] as TopicId[]) : []).map((id) => {
+                      const t = TOPICS.find((x) => x.id === id)!;
+                      return (
+                        <button key={id} className="chip" onClick={() => setDraft({ ...draft, [r.id]: t.reply })}>
+                          {t.replyLabel}
+                        </button>
+                      );
+                    })}
+                    {!topics.includes('praise') && r.rating < 4 && (
+                      <button className="chip" onClick={() => setDraft({ ...draft, [r.id]: 'Thanks for taking the time to write this. ' })}>Blank thank-you</button>
+                    )}
+                  </div>
+                )}
                 <div className="row">
                   <span className="muted grow">{(draft[r.id] ?? '').length}/{LIMIT[r.provider]}</span>
                   <button className="primary" disabled={!draft[r.id]?.trim()} onClick={() => reply(r)}>Reply</button>
@@ -143,6 +237,48 @@ function Reviews({ canWrite }: { canWrite: boolean }) {
       </div>
     </>
   );
+}
+
+function summaryLines(res: Result, days: string, counts: Record<string, number>): React.ReactNode[] {
+  const { total, averageRating: avg, byRating, unanswered, previous } = res.summary;
+  const lines: React.ReactNode[] = [];
+  // Right after connecting, the earlier period may be only partly imported: compare only with enough reviews.
+  const prev = previous && previous.total >= 5 ? previous.averageRating : null;
+  const diff = avg != null && prev != null ? avg - prev : 0;
+  lines.push(
+    <>
+      <b className="n amber">{avg?.toFixed(1) ?? '–'} stars</b> on average from {total} {total === 1 ? 'review' : 'reviews'} in the last {days} days
+      {prev != null && Math.abs(diff) >= 0.05 ? (
+        <>
+          , <span className={`trend ${diff > 0 ? 'up' : 'down'}`}>{diff > 0 ? 'up' : 'down'} from {prev.toFixed(1)}</span>
+        </>
+      ) : prev != null ? (
+        <>, about the same as before</>
+      ) : null}
+      .
+    </>,
+  );
+  const low = (byRating[1] ?? 0) + (byRating[2] ?? 0);
+  if (low)
+    lines.push(
+      <>
+        <b className="n red">{Math.round((low / total) * 100)}%</b> are 1 or 2 stars. These pull the store rating down the most, so answer them first.
+      </>,
+    );
+  const top = TOPICS.filter((t) => t.id !== 'praise' && counts[t.id] >= 2).sort((a, b) => counts[b.id] - counts[a.id])[0];
+  if (top)
+    lines.push(
+      <>
+        In the reviews below, <b style={{ color: top.color }}>{top.label.toLowerCase()}</b> come up most ({counts[top.id]}).
+      </>,
+    );
+  if (unanswered)
+    lines.push(
+      <>
+        <b className="n violet">{unanswered}</b> {unanswered === 1 ? 'review has' : 'reviews have'} no reply yet.
+      </>,
+    );
+  return lines;
 }
 
 function Stars({ n }: { n: number }) {

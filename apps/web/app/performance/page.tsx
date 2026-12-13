@@ -1,10 +1,12 @@
 'use client';
 
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Clapperboard } from 'lucide-react';
 import { motion } from 'motion/react';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { InfoTip } from '@/components/InfoTip';
+import { BrandLogo } from '@/components/Logo';
 import { CountUp, Item, Stagger } from '@/components/motion';
+import { EmptyGuide, PageHead, ShortVersion } from '@/components/PageGuide';
 import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -30,6 +32,69 @@ const RANGES = [7, 30, 90] as const;
 const PROVIDER: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', 'tiktok-content': 'TikTok', sandbox: 'Sandbox', postiz: 'Postiz' };
 const compact = (n: number) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 const pct = (n: number | null) => (n == null ? '–' : `${(n * 100).toFixed(1)}%`);
+const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+
+const KPI_TIPS: Record<string, string> = {
+  Views: 'How many times your posts were played or shown. Instagram counts reach when it has no view count.',
+  'Engagement rate': 'Likes, comments, shares and saves, divided by views. Above 4% is strong for short video; under 1% means people scroll past.',
+  Likes: 'Likes across every platform the posts went to.',
+  Comments: 'Comments across platforms. Reply to them in the Inbox.',
+  Shares: 'Shares and reposts. The best sign that a post travels on its own.',
+};
+
+/** Plain-words takeaways from the posts: totals, the best post, which platform and weekday work best. */
+function takeaways(posts: TopPost[], totals: Stats, days: number): React.ReactNode[] {
+  const lines: React.ReactNode[] = [];
+  if (!posts.length) return lines;
+  lines.push(
+    <>
+      Your {posts.length === 1 ? 'post' : `${posts.length} posts`} got <b className="n violet">{compact(totals.views)}</b> views in the last {days} days, and{' '}
+      <b className="n cyan">{pct(totals.engagementRate)}</b> of viewers liked, commented, shared or saved.
+    </>,
+  );
+  const best = [...posts].sort((a, b) => b.stats.views - a.stats.views)[0];
+  if (best && posts.length > 1)
+    lines.push(
+      <>
+        <b>“{(best.title || best.caption.split('\n')[0] || 'Untitled').slice(0, 60)}”</b> did best with {compact(best.stats.views)} views
+        {totals.views ? <> ({Math.round((best.stats.views / totals.views) * 100)}% of all views)</> : null}.
+      </>,
+    );
+  // Views by platform, from each post's per-platform counters.
+  const byPlatform = new Map<string, number>();
+  for (const p of posts) for (const x of p.platforms) byPlatform.set(x.provider, (byPlatform.get(x.provider) ?? 0) + Number(x.metrics?.views ?? x.metrics?.reach ?? 0));
+  const ranked = [...byPlatform].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const sum = ranked.reduce((t, [, v]) => t + v, 0);
+  if (ranked.length > 1 && sum)
+    lines.push(
+      <>
+        <b>{PROVIDER[ranked[0][0]] ?? ranked[0][0]}</b> brought {Math.round((ranked[0][1] / sum) * 100)}% of the views,{' '}
+        {ranked.slice(1).map(([p, v], i) => (
+          <span key={p}>{i ? ', ' : ''}{PROVIDER[p] ?? p} {Math.round((v / sum) * 100)}%</span>
+        ))}
+        .
+      </>,
+    );
+  // Best weekday, only with enough posts to mean something.
+  const dated = posts.filter((p) => p.publishedAt);
+  if (dated.length >= 6) {
+    const avg = dated.reduce((t, p) => t + p.stats.views, 0) / dated.length;
+    const byDay = new Map<number, number[]>();
+    for (const p of dated) {
+      const d = new Date(p.publishedAt!).getDay();
+      byDay.set(d, [...(byDay.get(d) ?? []), p.stats.views]);
+    }
+    const days2 = [...byDay].filter(([, v]) => v.length >= 2).map(([d, v]) => [d, v.reduce((a, b) => a + b, 0) / v.length] as const);
+    const top = days2.sort((a, b) => b[1] - a[1])[0];
+    if (byDay.size >= 3 && top && avg && top[1] / avg >= 1.2)
+      lines.push(
+        <>
+          Posts that went out on <b>{WEEKDAYS[top[0]]}</b> got <b className="n green">{(top[1] / avg).toFixed(1)}x</b> the views of your average post. Plan more for that day.
+        </>,
+      );
+  }
+  return lines;
+}
 
 export default function PerformancePage() {
   return <Shell>{() => <Performance />}</Shell>;
@@ -52,11 +117,19 @@ function Performance() {
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Performance</h1>
-          <p className="muted">How your posts do on YouTube, Instagram and TikTok. Counters refresh every hour.</p>
-        </div>
+      <PageHead
+        title="Performance"
+        lead="How your posts do after they go out: views, and how many viewers react."
+        sources={['youtube', 'instagram', 'tiktok-content']}
+        guide={{
+          id: 'performance',
+          steps: [
+            { title: 'Publish from Content or Calendar', body: 'Posts you send through Orbitry are tracked on every platform they went to.' },
+            { title: 'Counters refresh every hour', body: 'Views, likes, comments, shares and saves come from each platform and are added up per post.' },
+            { title: 'Read the short version', body: 'It tells you which post, platform and weekday worked, so you know what to make next.' },
+          ],
+        }}
+      >
         <div className="tabs">
           {RANGES.map((d) => (
             <button key={d} className={`tab ${days === d ? 'on' : ''}`} onClick={() => setDays(d)}>
@@ -65,9 +138,11 @@ function Performance() {
             </button>
           ))}
         </div>
-      </div>
+      </PageHead>
 
-      {res && (
+      {res && res.data.length > 0 && <ShortVersion lines={takeaways(res.data, res.totals, days)} />}
+
+      {res && res.data.length > 0 && (
         <Stagger className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', marginTop: 16 }}>
           {(
             [
@@ -79,9 +154,10 @@ function Performance() {
             ] as const
           ).map(([label, value, fmt, color]) => (
             <Item key={label} className="card kpi">
-              <div className="muted" style={{ fontSize: 12 }}>
-                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 3, background: color, marginRight: 6 }} />
+              <div className="kpi-label">
+                <span className="sw" style={{ background: color }} />
                 {label}
+                <InfoTip>{KPI_TIPS[label]}</InfoTip>
               </div>
               <div className="value">
                 <CountUp value={value} format={fmt} />
@@ -91,6 +167,7 @@ function Performance() {
         </Stagger>
       )}
 
+      {res?.data.length !== 0 && (
       <div className="row" style={{ margin: '22px 0 10px' }}>
         <strong className="grow">Top posts</strong>
         <div className="tabs">
@@ -102,13 +179,19 @@ function Performance() {
           ))}
         </div>
       </div>
+      )}
 
       {!res ? (
         <div className="list">{[0, 1, 2, 3].map((i) => <div key={i} className="card shimmer" style={{ height: 70 }} />)}</div>
       ) : res.data.length === 0 ? (
-        <div className="card muted" style={{ textAlign: 'center', padding: 36 }}>
-          No published posts in the last {days} days. <Link href="/calendar">Plan one in the calendar <ArrowRight size={12} className="ico" /></Link>
-        </div>
+        <EmptyGuide
+          icon={Clapperboard}
+          title={`No posts went out in the last ${days} days`}
+          body="Once you publish a video from Orbitry, its views, likes, comments and shares on every platform show up here, with what worked best."
+          sources={['youtube', 'instagram', 'tiktok-content']}
+          action={{ href: '/content', label: 'Publish a video' }}
+          secondary={<a className="button" href="/calendar">Open the calendar</a>}
+        />
       ) : (
         <motion.div className="list" layout>
           {res.data.map((p, i) => (
@@ -127,15 +210,17 @@ function Performance() {
                     <span className="stat"><strong>{compact(p.stats.comments)}</strong> comments</span>
                     <span className="stat"><strong>{compact(p.stats.shares)}</strong> shares</span>
                     <span className="grow" />
-                    {p.platforms.map((x) =>
-                      x.url ? (
-                        <a key={x.provider} className="badge" href={x.url} target="_blank" rel="noreferrer">
-                          {PROVIDER[x.provider] ?? x.provider} <ArrowUpRight size={11} className="ico" />
-                        </a>
-                      ) : (
-                        <span key={x.provider} className="badge">{PROVIDER[x.provider] ?? x.provider}</span>
-                      ),
-                    )}
+                    <span className="post-platforms">
+                      {p.platforms.map((x) =>
+                        x.url ? (
+                          <a key={x.provider} href={x.url} target="_blank" rel="noreferrer" title={`Open on ${PROVIDER[x.provider] ?? x.provider}`}>
+                            <BrandLogo id={x.provider} size={18} /> {PROVIDER[x.provider] ?? x.provider} <ArrowUpRight size={11} />
+                          </a>
+                        ) : (
+                          <span key={x.provider} className="pp"><BrandLogo id={x.provider} size={18} /> {PROVIDER[x.provider] ?? x.provider}</span>
+                        ),
+                      )}
+                    </span>
                   </div>
                 </div>
               </div>

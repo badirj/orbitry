@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
+import { PageHead } from '@/components/PageGuide';
 
 interface ActionRequest {
   id: string;
@@ -45,8 +46,11 @@ function Approvals({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <h1>Approvals</h1>
-      <p className="muted">Changes requested by agents, rules and teammates. Guardrails already rejected anything over your hard limits.</p>
+      <PageHead
+        title="Approvals"
+        lead="Changes that agents, rules and teammates asked for, waiting for your yes. Anything over your hard limits was already turned down by your guardrails."
+        guide={{ id: 'approvals', steps: [{ title: 'Something asks for a change', body: 'An agent, a rule or a teammate wants to change a budget, pause a campaign or publish.' }, { title: 'Guardrails check it first', body: 'Changes over your hard limits are turned down. The rest wait here.' }, { title: 'You decide', body: 'Approve and it runs right away, or reject it. Every decision stays in the history.' }] }}
+      />
       <div className="tabs" style={{ margin: '16px 0' }}>
         {STATUS.map((s) => (
           <button key={s} className={s === status ? 'on' : ''} onClick={() => setStatus(s)}>

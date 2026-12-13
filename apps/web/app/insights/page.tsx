@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useApps, useCurrentApp } from '@/lib/current-app';
 import { fmtGoal, statusLabel, type Goal } from '@/lib/goals';
+import { PageHead } from '@/components/PageGuide';
 
 interface Insight {
   id: string;
@@ -67,11 +68,11 @@ function Insights({ canWrite }: { canWrite: boolean }) {
   const [tab, setTab] = useState<'feed' | 'reports'>(() => (typeof window !== 'undefined' && window.location.hash === '#reports' ? 'reports' : 'feed'));
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Insights</h1>
-          <p className="muted">What Orbitry noticed on its own: metrics far from their normal, ads wearing out, sources that stopped syncing. Plus a growth report every Monday.</p>
-        </div>
+      <PageHead
+        title="Insights"
+        lead="What Orbitry noticed on its own, so you do not have to watch every chart: numbers far from normal, ads wearing out, sources that stopped syncing. A growth report arrives every Monday."
+        guide={{ id: 'insights', steps: [{ title: 'Watched after every sync', body: 'Each metric is compared with its normal range for that day of the week.' }, { title: 'Only what is unusual', body: 'An insight appears when a change is big and unlikely to be noise, with how sure Orbitry is.' }, { title: 'Act on it or dismiss it', body: 'Open what it points to, or dismiss it. Monday’s report sums up the week.' }] }}
+      >
         <div className="tabs">
           {(['feed', 'reports'] as const).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => (setTab(t), history.replaceState(null, '', t === 'reports' ? '#reports' : '#'))}>
@@ -80,7 +81,7 @@ function Insights({ canWrite }: { canWrite: boolean }) {
             </button>
           ))}
         </div>
-      </div>
+      </PageHead>
       {tab === 'feed' ? <Feed canWrite={canWrite} /> : <Reports />}
     </>
   );

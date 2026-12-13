@@ -9,6 +9,7 @@ import { Item, Stagger } from '@/components/motion';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
 import { useApps } from '@/lib/current-app';
+import { PageHead } from '@/components/PageGuide';
 
 interface Connection { id: string; appId: string | null; provider: string; status: string; lastError: string | null }
 interface HomeApp { id: string; revenue: number; spend: number; installs: number }
@@ -30,17 +31,16 @@ function Apps({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Apps</h1>
-          <p className="muted">Every app you grow, with its connected sources and the last 30 days.</p>
-        </div>
+      <PageHead
+        title="Apps"
+        lead="Every app you grow, with its connected sources and the last 30 days at a glance."
+      >
         {canWrite && (
           <Link href="/welcome" className="button primary">
             <Plus size={15} /> Add app
           </Link>
         )}
-      </div>
+      </PageHead>
       <Stagger className="apps-grid" style={{ marginTop: 20 }}>
         {apps?.map((a) => {
           const cons = connections.filter((c) => c.appId === a.id);

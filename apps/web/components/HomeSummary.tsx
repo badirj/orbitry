@@ -1,8 +1,6 @@
 'use client';
 
-import { AlertTriangle, ArrowRight, ScrollText } from 'lucide-react';
-import { motion } from 'motion/react';
-import Link from 'next/link';
+import { ShortVersion } from '@/components/PageGuide';
 
 interface Kpi { total: number; previous: number; series: number[] }
 const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -21,7 +19,7 @@ function Trend({ now, before, inverse }: { now: number; before: number; inverse?
 }
 
 /** Home's numbers told as a few plain sentences, so nobody has to decode the cards. */
-export function HomeSummary({ kpis, days, scope, apps }: { kpis: Record<string, Kpi>; days: number; scope: string | null; apps: { name: string; revenue: number }[] }) {
+export function HomeSummary({ kpis, days, scope, appId, apps }: { kpis: Record<string, Kpi>; days: number; scope: string | null; appId?: string | null; apps: { name: string; revenue: number }[] }) {
   const { revenue, spend, installs, trials_started: trials } = kpis;
   const lines: React.ReactNode[] = [];
   const who = scope ?? 'Your apps';
@@ -73,29 +71,21 @@ export function HomeSummary({ kpis, days, scope, apps }: { kpis: Record<string, 
   const gr = growth(revenue);
   const warn = gs !== null && gr !== null && gs > 0.15 && gs - gr > 0.15;
 
-  if (!lines.length) return null;
   return (
-    <motion.section className="card summary" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-      <div className="summary-head">
-        <span className="summary-ico"><ScrollText size={15} /></span>
-        <h2>The short version</h2>
-      </div>
-      <ul className="summary-lines">
-        {lines.map((l, i) => (
-          <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.07 }}>
-            {l}
-          </motion.li>
-        ))}
-      </ul>
-      {warn && (
-        <Link href="/performance" className="summary-warn">
-          <AlertTriangle size={14} />
-          <span className="grow">
-            Ad spend grew {Math.round(gs! * 100)}% while revenue {gr! >= 0 ? `grew ${Math.round(gr! * 100)}%` : `fell ${Math.round(-gr! * 100)}%`}. See which campaigns drove it.
-          </span>
-          <ArrowRight size={13} />
-        </Link>
-      )}
-    </motion.section>
+    <ShortVersion
+      lines={lines}
+      warn={
+        warn
+          ? {
+              text: (
+                <>
+                  Ad spend grew {Math.round(gs! * 100)}% while revenue {gr! >= 0 ? `grew ${Math.round(gr! * 100)}%` : `fell ${Math.round(-gr! * 100)}%`}. See which campaigns drove it.
+                </>
+              ),
+              href: appId ? `/apps/${appId}#campaigns` : '/apps',
+            }
+          : null
+      }
+    />
   );
 }

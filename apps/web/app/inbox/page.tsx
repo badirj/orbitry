@@ -7,6 +7,7 @@ import { Typewriter, useAi } from '@/components/AiComposer';
 import { Shell } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { PageHead } from '@/components/PageGuide';
 
 interface Comment {
   id: string;
@@ -82,18 +83,19 @@ function Inbox({ canWrite }: { canWrite: boolean }) {
 
   return (
     <>
-      <div className="row" style={{ alignItems: 'flex-end' }}>
-        <div className="grow">
-          <h1>Inbox</h1>
-          <p className="muted">Comments on your posts across platforms. Reply in one place; agents&apos; replies wait for approval.</p>
-        </div>
+      <PageHead
+        title="Inbox"
+        lead="Comments on your posts from every platform, in one list. Reply here; replies drafted by agents wait for your approval."
+        sources={['youtube', 'instagram', 'tiktok-content']}
+        guide={{ id: 'inbox', steps: [{ title: 'Comments arrive every hour', body: 'From the posts you published through Orbitry.' }, { title: 'Work through the open list', body: 'Reply or mark a comment done, and it moves out of the way.' }, { title: 'Agents can draft replies', body: 'A connected AI agent can suggest replies. They wait in Approvals until you say yes.' }] }}
+      >
         <button onClick={refreshAll} disabled={refreshing}>
           <motion.span style={{ display: 'inline-block' }} animate={refreshing ? { rotate: 360 } : { rotate: 0 }} transition={refreshing ? { repeat: Infinity, duration: 0.9, ease: 'linear' } : {}}>
             <RefreshCw size={14} />
           </motion.span>{' '}
           Refresh
         </button>
-      </div>
+      </PageHead>
 
       <div className="tabs" style={{ margin: '14px 0' }}>
         {TABS.map((t) => (

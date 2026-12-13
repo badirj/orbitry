@@ -170,7 +170,7 @@ function Dashboard({ canWrite, name }: { canWrite: boolean; name: string }) {
       </div>
 
       {!has && checklist}
-      {has ? <HomeSummary kpis={k} days={home.period.days} scope={app ? app.name : null} apps={home.apps} /> : null}
+      {has ? <HomeSummary kpis={k} days={home.period.days} scope={app ? app.name : null} appId={app?.id} apps={home.apps} /> : null}
 
       {!has ? (
         <motion.div className="card glow" style={{ marginTop: 28, padding: 32, textAlign: 'center' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>

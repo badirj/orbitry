@@ -51,7 +51,7 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | Insights | Checks every hour for metric anomalies (against a 4-week normal), creative fatigue (falling CTR on campaigns still spending), stale or failing sources, and goals at risk or reached. Warnings go to Slack. | Ready (needs data to find anything) |
 | Weekly report | Every Monday: last week against the week before, per app, top campaigns, goals, reviews and posts. Posted to Slack. The written summary is optional. | Ready; summary needs AI |
 | Goals | Monthly targets (revenue, installs, trials, subscriptions, ROAS) and limits (ad budget, CPI cap), with a month-end forecast and daily pace. | Ready |
-| Performance | Results of published posts per network. | Needs keys (social connectors) |
+| Performance | Results of published posts per network, with plain takeaways: best post, share of views per platform, best weekday. | Needs keys (social connectors) |
 
 ### Grow
 
@@ -63,7 +63,7 @@ What Orbitry does today, what each part needs before it works on a real app, and
 | Inbox | Comments from Instagram and YouTube, sorted by intent, with drafted replies (replies need AI). Replies go through approvals. | Needs keys |
 | Competitors | Track competitor apps from the App Store. Their running ads come from the Meta and TikTok ad libraries; "winner" ads are the ones running longest. Includes a swipe file. | Tracking ready; ads need keys (Meta Ad Library, TikTok Commercial Content API) |
 | App Store (ASO) | Keyword rank tracking in any country with difficulty and trend, listing change feed (versions, rating, price, name, screenshots) for your apps and competitors, and keyword ideas (ideas need AI). | Ready (App Store only; Google Play ranks are not tracked) |
-| Reviews | Reviews from both stores in one list, with a rating summary, filters and replies. Replies go through approvals. | Needs keys (App Store Connect, Google Play) |
+| Reviews | Reviews from both stores in one list, with a rating summary and trend, topic tags (crashes, price, ads, login, ideas, praise), suggested replies, filters and replies. Agent replies go through approvals. | Needs keys (App Store Connect, Google Play) |
 | Approvals | Every write (budget change, pause, reply, publish) from people, rules or AI agents waits here unless guardrails allow it. Shows a diff for each. | Ready |
 | Rules | "If CPI > $3 for 3 days, pause" style automation on campaigns, with cooldowns and a preview. | Ready; acts only on connected ad accounts |
 

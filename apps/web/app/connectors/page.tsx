@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { BrandLogo } from '@/components/Logo';
+import { PageHead } from '@/components/PageGuide';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
 
@@ -55,13 +56,20 @@ function Marketplace() {
 
   return (
     <>
-      <h1>Connectors</h1>
-      <p className="muted">
-        Everything this server can connect to. Add a connection from an app page. Community connectors are npm packages
-        loaded with <code>ORBITRY_CONNECTORS</code>.{' '}
-        <a href="https://www.npmjs.com/search?q=keywords:orbitry-connector" target="_blank" rel="noreferrer">Find more on npm</a>.
-      </p>
-      <input placeholder="Search connectors" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 320 }} />
+      <PageHead
+        title="Connectors"
+        lead={`Every tool Orbitry can read from or post to: ${list.length} in all. Connect one from an app’s page, where each shows where to find its keys.`}
+        guide={{
+          id: 'connectors',
+          steps: [
+            { title: 'Open the app it belongs to', body: 'Connections belong to an app, so the numbers land in the right place. Open it under Apps.' },
+            { title: 'Paste the keys', body: 'Each connector shows a short guide to get them. Keys are encrypted, and access is read-only until you allow changes.' },
+            { title: 'The first sync starts at once', body: 'After that every connection syncs on its own. A broken one shows up in Insights.' },
+          ],
+        }}
+      >
+        <input placeholder="Search connectors" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} aria-label="Search connectors" />
+      </PageHead>
       {SHELVES.map(([cat, title]) => {
         const items = list.filter((c) => c.category === cat && match(c));
         if (!items.length) return null;
