@@ -9,6 +9,8 @@ import { api } from '@/lib/api';
 
 export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  // From a paid plan on the pricing page: remembered so the plan page opens right after onboarding.
+  const [plan, setPlan] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
@@ -24,7 +26,12 @@ export default function LoginPage() {
     const q = new URLSearchParams(window.location.search);
     if (q.get('error')) setError(q.get('error') === 'google_off' ? 'Google sign-in is not set up on this server.' : q.get('error'));
     if (q.get('mode') === 'signup') setMode('signup');
+    const wanted = q.get('plan');
+    if (wanted && /^[a-z]+$/.test(wanted)) setPlan(wanted);
   }, []);
+  useEffect(() => {
+    document.title = `${mode === 'login' ? 'Sign in' : 'Create your workspace'} · Orbitry`;
+  }, [mode]);
 
   async function demoLogin() {
     setBusy(true);
@@ -52,6 +59,7 @@ export default function LoginPage() {
             ? { email: form.email, password: form.password }
             : { email: form.email, password: form.password, workspaceName: form.workspaceName || undefined },
       });
+      if (created && plan) sessionStorage.setItem('orbitry:plan', plan);
       window.location.href = created ? '/welcome' : '/';
     } catch (err) {
       setError((err as Error).message);
@@ -104,6 +112,7 @@ export default function LoginPage() {
                 <motion.label initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
                   Workspace name
                   <input name="workspaceName" placeholder="My studio" />
+                  {plan && <span className="muted" style={{ fontSize: 12.5, fontWeight: 450 }}>You picked {plan[0]!.toUpperCase() + plan.slice(1)}. Everyone starts on Free; the plan page opens once your first app is set up.</span>}
                 </motion.label>
               )}
             </AnimatePresence>

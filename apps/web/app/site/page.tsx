@@ -165,7 +165,7 @@ export default function SitePage() {
             Orbitry is an MCP server. Connect Claude, Cursor or any MCP client with an API key that only sees what you allow. Anything that spends money waits for a person.
           </p>
           <div className="row" style={{ gap: 10, marginTop: 18 }}>
-            <BrandLogo id="claude" size={34} />
+            <span className="brand-chip"><BrandLogo id="claude" size={18} /> Claude</span>
             <span className="brand-chip"><span className="brand-glyph" style={{ WebkitMaskImage: 'url(/logos/cursor.svg)', maskImage: 'url(/logos/cursor.svg)', width: 16, height: 16 }} /> Cursor</span>
             <span className="brand-chip"><ShieldCheck size={15} /> Guardrails and approvals</span>
           </div>

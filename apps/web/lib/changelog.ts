@@ -9,6 +9,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-17-qa-fixes',
+    date: '2026-12-17',
+    title: 'Connect anything from anywhere, and fewer surprises',
+    tag: 'Fixed',
+    points: [
+      'YouTube, Instagram, TikTok, Postiz and the ad libraries can now be connected from any app page. They are shared by every app.',
+      'Every card on Connectors has a Connect button, and search (Ctrl K) finds sources, settings and the theme switch.',
+      'After you connect a source, Orbitry says so and shows it in the list. Sources can now be removed.',
+      'A source that stays broken shows one card in Insights instead of a new one every day, and the card closes once it syncs again.',
+      'Deleting a goal, a keyword, a link or an invite asks first.',
+      'Rules read in plain words, and the budget change only shows when the rule changes a budget.',
+    ],
+  },
+  {
     id: '2026-12-13-new-sidebar',
     date: '2026-12-13',
     title: 'A light theme and a new sidebar',

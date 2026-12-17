@@ -26,7 +26,8 @@ function Apps({ canWrite }: { canWrite: boolean }) {
   const [stats, setStats] = useState<Record<string, HomeApp>>({});
   useEffect(() => {
     api<{ data: Connection[] }>('/connections').then((r) => setConnections(r.data)).catch(() => {});
-    api<{ apps: HomeApp[] }>('/home').then((r) => setStats(Object.fromEntries(r.apps.map((a) => [a.id, a])))).catch(() => {});
+    // /home defaults to 14 days; this page promises the last 30.
+    api<{ apps: HomeApp[] }>('/home?days=30').then((r) => setStats(Object.fromEntries(r.apps.map((a) => [a.id, a])))).catch(() => {});
   }, []);
 
   return (

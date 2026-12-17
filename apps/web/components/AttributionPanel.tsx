@@ -91,7 +91,7 @@ export function AttributionPanel({ appId, canWrite }: { appId: string; canWrite:
                 <td>{l.source}{l.campaign && ` / ${l.campaign}`}</td>
                 <td>{l.deepLinkPath ?? '—'}</td>
                 <td>{l.clicks}</td>
-                {canWrite && <td><button onClick={() => run(() => api(`/links/${l.id}`, { method: 'DELETE' }))}>Delete</button></td>}
+                {canWrite && <td><button onClick={() => confirm(`Delete ${l.url}? People who tap it after this get an error.`) && run(() => api(`/links/${l.id}`, { method: 'DELETE' }))}>Delete</button></td>}
               </tr>
             ))}
           </tbody>

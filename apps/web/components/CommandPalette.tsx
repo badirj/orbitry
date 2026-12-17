@@ -3,8 +3,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, CalendarDays, ChartNoAxesCombined, CircleCheckBig, Clapperboard, Crosshair, House, Inbox, KeyRound, LayoutGrid, Lightbulb, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Target, Users, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, CalendarDays, CreditCard, Moon, Sun, UserRound, ChartNoAxesCombined, CircleCheckBig, Clapperboard, Crosshair, House, Inbox, KeyRound, LayoutGrid, Lightbulb, Plug, Plus, Search, ShieldCheck, Sparkles, Star, Target, Users, Zap, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useTheme } from '@/lib/theme';
 
 interface Cmd { id: string; group: string; label: string; hint?: React.ReactNode; run: () => void }
 
@@ -35,6 +36,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const [apps, setApps] = useState<{ id: string; name: string }[]>([]);
+  const [connectors, setConnectors] = useState<{ id: string; name: string }[]>([]);
+  const [theme, toggleTheme] = useTheme();
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -42,6 +45,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setQ('');
     setSel(0);
     api<{ data: { id: string; name: string }[] }>('/apps').then((r) => setApps(r.data)).catch(() => {});
+    api<{ data: { id: string; name: string }[] }>('/connectors').then((r) => setConnectors(r.data)).catch(() => {});
     setTimeout(() => input.current?.focus(), 10);
   }, [open]);
 
@@ -57,10 +61,26 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       { id: 'new-video', group: 'Create', label: 'Render a video', hint: <Clapperboard size={15} />, run: go('/content#videos') },
       { id: 'new-rule', group: 'Create', label: 'Automation rule', hint: <Zap size={15} />, run: go('/rules') },
       { id: 'new-app', group: 'Create', label: 'Add an app', hint: <Plus size={15} />, run: go('/welcome') },
+      { id: '/settings/account', group: 'Settings', label: 'Account', hint: <UserRound size={15} />, run: go('/settings/account') },
+      { id: '/settings/billing', group: 'Settings', label: 'Plan and billing', hint: <CreditCard size={15} />, run: go('/settings/billing') },
+      {
+        id: 'theme',
+        group: 'Settings',
+        label: theme === 'dark' ? 'Light theme' : 'Dark theme',
+        hint: theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />,
+        run: () => (toggleTheme(), onClose()),
+      },
+      // Connecting a source opens its form on the current app's page (or the first app).
+      ...connectors.map((c) => {
+        const appId = (typeof window !== 'undefined' && localStorage.getItem('orbitry:app')) || apps[0]?.id;
+        const target = apps.some((a) => a.id === appId) ? appId : apps[0]?.id;
+        return { id: `connect:${c.id}`, group: 'Connect', label: `Connect ${c.name}`, hint: <Plug size={15} />, run: go(target ? `/apps/${target}?connect=${c.id}` : '/welcome') };
+      }),
     ],
-    [apps],
+    [apps, connectors, theme],
   );
-  const shown = cmds.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()) || c.group.toLowerCase().includes(q.toLowerCase()));
+  // The long list of sources only shows up once you type.
+  const shown = cmds.filter((c) => (q ? c.label.toLowerCase().includes(q.toLowerCase()) || c.group.toLowerCase().includes(q.toLowerCase()) : c.group !== 'Connect'));
 
   function onKey(e: React.KeyboardEvent) {
     if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(s + 1, shown.length - 1)));

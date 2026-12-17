@@ -32,7 +32,11 @@ function Content({ canWrite }: { canWrite: boolean }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [flash, setFlash] = useState(0);
   const [assetId, setAssetId] = useState('');
+  const [publish, setPublish] = useState(true);
+  const [when, setWhen] = useState('');
   const asset = assets.find((a) => a.id === assetId);
+  // The button says what it will do: an empty schedule with publishing on means right now.
+  const submitLabel = !publish ? 'Save draft' : when ? 'Schedule' : 'Publish now';
 
   const load = async () => {
     const [a, p, c, k] = await Promise.all([
@@ -84,7 +88,6 @@ function Content({ canWrite }: { canWrite: boolean }) {
     const fd = new FormData(form);
     const targets = picked.map((connectionId) => ({ connectionId }));
     if (!targets.length) return toast('err', 'Pick at least one channel');
-    const when = String(fd.get('when') || '');
     await run(async () => {
       const post = await api<Post>('/posts', {
         method: 'POST',
@@ -92,12 +95,13 @@ function Content({ canWrite }: { canWrite: boolean }) {
       });
       setCaption('');
       setTitle('');
-      if (fd.get('publish') !== 'on') return 'Draft saved';
+      if (!publish) return 'Draft saved';
       const r = await api<{ status: string }>(`/posts/${post.id}/publish`, {
         method: 'POST',
         body: { scheduledAt: when ? new Date(when).toISOString() : undefined },
       });
       form.reset();
+      setWhen('');
       return r.status === 'pending' ? 'Waiting for approval' : when ? 'Scheduled' : 'Publishing';
     });
   }
@@ -118,7 +122,7 @@ function Content({ canWrite }: { canWrite: boolean }) {
             <div className="empty">
               <span className="empty-icon"><Send size={20} /></span>
               <b>No publishing channels yet</b>
-              <p>Connect YouTube, Instagram, TikTok or Postiz on an app page, then posts go out from here.</p>
+              <p>Connect YouTube, Instagram, TikTok or Postiz once (from any app’s page, or Connectors), then posts go out from here.</p>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>
                 {['youtube', 'instagram', 'tiktok-content', 'postiz'].map((id) => <BrandLogo key={id} id={id} size={28} />)}
               </div>
@@ -183,13 +187,13 @@ function Content({ canWrite }: { canWrite: boolean }) {
               <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                 <label className="grow">
                   <span className="row" style={{ gap: 6 }}><CalendarClock size={13} /> Schedule (empty = now)</span>
-                  <input name="when" type="datetime-local" />
+                  <input name="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} disabled={!publish} />
                 </label>
                 <label className="row" style={{ gap: 6, flexDirection: 'row', paddingBottom: 9 }}>
-                  <input type="checkbox" name="publish" defaultChecked /> Publish after saving
+                  <input type="checkbox" name="publish" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Publish after saving
                 </label>
                 <button className="primary" disabled={busy}>
-                  <Send size={14} /> Save
+                  {publish ? <Send size={14} /> : <PenLine size={14} />} {submitLabel}
                 </button>
               </div>
             </motion.form>

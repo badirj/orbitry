@@ -2,11 +2,12 @@
 
 import { StoreSearch } from '@/components/StoreSearch';
 import { fieldLabel, GUIDES } from '@/lib/connector-guides';
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Info, Loader2, Lock, Plug, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Info, Loader2, Lock, Plug, Plus, Trash2 } from 'lucide-react';
 import { AppCover } from '@/components/AppBackdrop';
 import { Fragment, use, useEffect, useState } from 'react';
 import { CampaignAds } from '@/components/CampaignAds';
 import { Shell } from '@/components/Shell';
+import { useToast } from '@/components/Toast';
 import { api, fmt } from '@/lib/api';
 import { AttributionPanel } from '@/components/AttributionPanel';
 import { AppIcon, BrandLogo } from '@/components/Logo';
@@ -107,7 +108,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
   const [error, setError] = useState<string | null>(null);
 
   const loadConnections = () =>
-    api<{ data: Connection[] }>('/connections').then((r) => (setConnections(r.data.filter((c) => c.appId === id)), setConnLoaded(true)));
+    api<{ data: Connection[] }>('/connections').then((r) => (setConnections(r.data.filter((c) => c.appId === id || !c.appId)), setConnLoaded(true)));
 
   useEffect(() => {
     api(`/apps/${id}`).then(setApp).catch((e) => setError(e.message));
@@ -239,7 +240,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
         </>
       )}
 
-      <h2>Connections</h2>
+      <h2 id="connections">Connections</h2>
       <div className="list">
         {connections.length === 0 && <p className="muted">Nothing connected yet. Pick a source below; each one shows how to get its keys.</p>}
         {connections.map((c) => (
@@ -248,7 +249,7 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
               <BrandLogo id={c.provider} size={34} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <strong>{c.name}</strong>
-                <div className="muted" style={{ fontSize: 12 }}>{connectors.find((x) => x.id === c.provider)?.name ?? c.provider}</div>
+                <div className="muted" style={{ fontSize: 12 }}>{connectors.find((x) => x.id === c.provider)?.name ?? c.provider}{!c.appId && ' · shared by all apps'}</div>
               </div>
               <span className={`sync-state ${syncing === c.id ? "running" : c.lastError ? "error" : c.status}`} title={c.lastSyncedAt ? fmt.date(c.lastSyncedAt) : undefined}>
                 <i />
@@ -269,6 +270,20 @@ function AppDetail({ id, canWrite }: { id: string; canWrite: boolean }) {
               )}
               {canWrite && (
                 <button onClick={() => setRotating(rotating === c.id ? null : c.id)}>Update credentials</button>
+              )}
+              {canWrite && (
+                <button
+                  className="icon-btn"
+                  title="Remove"
+                  aria-label={`Remove ${c.name}`}
+                  onClick={async () => {
+                    if (!confirm(`Remove ${c.name}? Orbitry stops syncing it, and its campaigns, reviews and comments are removed. Numbers already synced stay.`)) return;
+                    await api(`/connections/${c.id}`, { method: 'DELETE' }).catch((e) => setError((e as Error).message));
+                    await loadConnections();
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
               )}
             </div>
             {c.lastError && (
@@ -369,6 +384,7 @@ function knownConfig(provider: string, app: { iosAppStoreId: string | null; andr
 
 function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app: { iosAppStoreId: string | null; androidPackage: string | null } | null; connectors: Connector[]; onAdded: () => void }) {
   const [provider, setProvider] = useState('');
+  const toast = useToast();
   // Shared secrets Orbitry makes up for you (webhook tokens): copied into the other tool.
   const [secret] = useState(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '') : String(Math.random()).slice(2).repeat(4)));
   const [error, setError] = useState<string | null>(null);
@@ -387,7 +403,8 @@ function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app
     window.addEventListener('orbitry:connect', open);
     return () => window.removeEventListener('orbitry:connect', open);
   }, [connectors.length]);
-  const options = connectors.filter((c) => c.scope === 'app');
+  // Channels and ad libraries belong to the workspace; they are added here too and shared by every app.
+  const options = connectors;
   const connector = options.find((c) => c.id === provider);
   const picker = (
     <div className="logo-grid">
@@ -434,10 +451,15 @@ function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app
     }
     setBusy(true);
     try {
-      await api('/connections', { method: 'POST', body: { provider: connector!.id, appId, credentials, config } });
+      await api('/connections', { method: 'POST', body: { provider: connector!.id, appId: connector!.scope === 'app' ? appId : undefined, credentials, config } });
       formEl.reset();
       setError(null);
       onAdded();
+      // Close the form and show the new connection in the list, so it is clear it worked.
+      toast('ok', `${connector!.name} connected. The first sync starts now.`);
+      setProvider('');
+      if (window.location.search.includes('connect=')) window.history.replaceState(null, '', window.location.pathname);
+      setTimeout(() => document.getElementById('connections')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -457,6 +479,7 @@ function AddConnection({ appId, app, connectors, onAdded }: { appId: string; app
         </div>
         <p className="muted" style={{ margin: 0 }}>
           {connector.description}{' '}
+          {connector.scope === 'workspace' && 'Shared by every app in the workspace. '}
           {connector.docsUrl && <a href={connector.docsUrl} target="_blank" rel="noreferrer">Docs</a>}
         </p>
         {fields.map(([name, f]) => (

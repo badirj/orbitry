@@ -159,10 +159,15 @@ export function insightsService(ctx: CoreContext) {
     // 3. Stale sources: a connection that should sync but has not for more than a day, or keeps failing.
     const cons = await db.select().from(tables.connections).where(and(eq(tables.connections.workspaceId, workspaceId), eq(tables.connections.status, 'active')));
     const cutoff = Date.now() - STALE_HOURS * 3_600_000;
+    // One card per source and situation: the key only changes when the source's state does, so a
+    // source that stays broken does not add a new card every day.
+    const staleKey = new Map<string, string>();
     for (const c of cons) {
       const old = !c.lastSyncedAt || c.lastSyncedAt.getTime() < cutoff;
       if (!c.lastError && !old) continue;
       if (!c.lastError && c.createdAt.getTime() > cutoff) continue; // brand new, give it a day
+      const key = `stale:${c.id}:${c.lastError ? 'error' : 'old'}:${c.lastSyncedAt ? c.lastSyncedAt.toISOString() : 'never'}`;
+      staleKey.set(c.id, key);
       drafts.push({
         appId: c.appId,
         kind: 'stale',
@@ -170,9 +175,16 @@ export function insightsService(ctx: CoreContext) {
         title: c.lastError ? `${c.name} is failing to sync` : `${c.name} has not synced for over a day`,
         body: c.lastError ? `Last error: ${c.lastError.slice(0, 240)}` : `Last successful sync: ${c.lastSyncedAt ? c.lastSyncedAt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never'}. Numbers for ${c.appId ? name.get(c.appId) ?? 'this app' : 'this workspace'} may be incomplete.`,
         data: { connectionId: c.id, provider: c.provider },
-        dedupeKey: `stale:${c.id}:${today()}`,
+        dedupeKey: key,
       });
     }
+    // Older open cards about a source are out of date: it synced again, was removed, or has a newer card.
+    const openStale = await db
+      .select({ id: tables.insights.id, key: tables.insights.dedupeKey, data: tables.insights.data })
+      .from(tables.insights)
+      .where(and(eq(tables.insights.workspaceId, workspaceId), eq(tables.insights.kind, 'stale'), inArray(tables.insights.status, ['new', 'seen'])));
+    const outdated = openStale.filter((i) => i.key !== staleKey.get(String(i.data.connectionId ?? ''))).map((i) => i.id);
+    if (outdated.length) await db.update(tables.insights).set({ status: 'dismissed' }).where(inArray(tables.insights.id, outdated));
 
     // 4. Monthly goals that will be missed (or were just reached).
     const fmtGoal = (v: number | null, g: { money: boolean; ratio: boolean; metric: string }) =>

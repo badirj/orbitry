@@ -87,7 +87,7 @@ function Inbox({ canWrite }: { canWrite: boolean }) {
         title="Inbox"
         lead="Comments on your posts from every platform, in one list. Reply here; replies drafted by agents wait for your approval."
         sources={['youtube', 'instagram', 'tiktok-content']}
-        guide={{ id: 'inbox', steps: [{ title: 'Comments arrive every hour', body: 'From the posts you published through Orbitry.' }, { title: 'Work through the open list', body: 'Reply or mark a comment done, and it moves out of the way.' }, { title: 'Agents can draft replies', body: 'A connected AI agent can suggest replies. They wait in Approvals until you say yes.' }] }}
+        guide={{ id: 'inbox', steps: [{ title: 'Comments arrive every 15 minutes', body: 'From the posts you published through Orbitry.' }, { title: 'Work through the open list', body: 'Reply or mark a comment done, and it moves out of the way.' }, { title: 'Agents can draft replies', body: 'A connected AI agent can suggest replies. They wait in Approvals until you say yes.' }] }}
       >
         <button onClick={refreshAll} disabled={refreshing}>
           <motion.span style={{ display: 'inline-block' }} animate={refreshing ? { rotate: 360 } : { rotate: 0 }} transition={refreshing ? { repeat: Infinity, duration: 0.9, ease: 'linear' } : {}}>
@@ -112,10 +112,10 @@ function Inbox({ canWrite }: { canWrite: boolean }) {
       {data === null ? (
         <div className="list">{[0, 1, 2].map((i) => <div key={i} className="card shimmer" style={{ height: 96 }} />)}</div>
       ) : data.length === 0 ? (
-        <motion.div className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ textAlign: 'center', padding: 40 }}>
-          <span className="empty-icon" style={{ margin: '0 auto 10px' }}>{tab === 'open' ? <CheckCheck size={20} /> : <InboxIcon size={20} />}</span>
+        <motion.div className="empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <span className="empty-icon">{tab === 'open' ? <CheckCheck size={20} /> : <InboxIcon size={20} />}</span>
           <strong>{tab === 'open' ? 'Inbox zero' : 'Nothing here'}</strong>
-          <p className="muted" style={{ marginTop: 4 }}>
+          <p>
             {tab === 'open' ? 'New comments on YouTube and Instagram posts show up here within 15 minutes.' : 'Comments you handle land in this tab.'}
           </p>
         </motion.div>

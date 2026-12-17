@@ -108,6 +108,25 @@ describe('insights', () => {
     expect(ws).toBeTruthy();
   });
 
+  it('keeps one card per broken source and closes it once the source syncs again', async () => {
+    t = await setup();
+    const { eq } = await import('drizzle-orm');
+    const { ws, app } = await workspace();
+    const con = (await t.req('POST', '/v1/connections', { provider: 'sandbox', appId: app, name: 'Sandbox', credentials: {}, config: { seed: 'x' } })).json;
+    await t.core.ctx.db.update(tables.connections).set({ lastError: 'token expired' }).where(eq(tables.connections.id, con.id));
+    // A card left from an earlier day, in the old one-per-day format.
+    await t.core.ctx.db.insert(tables.insights).values({ id: 'isg_old', workspaceId: ws, appId: app, kind: 'stale', severity: 'warn', title: 'Sandbox is failing to sync', body: 'old', data: { connectionId: con.id }, dedupeKey: `stale:${con.id}:2026-01-01` } as never);
+    await t.req('POST', '/v1/insights/run');
+    await t.req('POST', '/v1/insights/run');
+    const open = async () => (await t.req('GET', '/v1/insights?status=open')).json.data.filter((x: any) => x.kind === 'stale');
+    expect((await open()).map((x: any) => x.id)).toHaveLength(1);
+    expect((await open())[0].id).not.toBe('isg_old');
+
+    await t.core.ctx.db.update(tables.connections).set({ lastError: null, lastSyncedAt: new Date() }).where(eq(tables.connections.id, con.id));
+    await t.req('POST', '/v1/insights/run');
+    expect(await open()).toHaveLength(0);
+  });
+
   it('builds a weekly report and narrates it only on request', async () => {
     const seen: AiRequest<any>[] = [];
     const ai: AiProvider = {

@@ -349,6 +349,8 @@ function Sources({ app, platform, onNext }: { app: Created; platform: Platform; 
 }
 
 function Agent({ app }: { app: Created }) {
+  const [wantedPlan, setWantedPlan] = useState<string | null>(null);
+  useEffect(() => setWantedPlan(sessionStorage.getItem('orbitry:plan')), []);
   return (
     <>
       <div className="row" style={{ justifyContent: 'center' }}>
@@ -375,8 +377,8 @@ function Agent({ app }: { app: Created }) {
         <Link href="/agents" className="button">
           <Bot size={14} /> Connect an agent
         </Link>
-        <Link href="/" className="button primary">
-          Go to dashboard <ArrowRight size={14} />
+        <Link href={wantedPlan ? '/settings/billing' : '/'} className="button primary" onClick={() => sessionStorage.removeItem('orbitry:plan')}>
+          {wantedPlan ? 'Choose your plan' : 'Go to dashboard'} <ArrowRight size={14} />
         </Link>
       </div>
     </>

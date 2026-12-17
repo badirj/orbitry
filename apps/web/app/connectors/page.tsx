@@ -5,6 +5,8 @@ import { BrandLogo } from '@/components/Logo';
 import { PageHead } from '@/components/PageGuide';
 import { Shell } from '@/components/Shell';
 import { api } from '@/lib/api';
+import Link from 'next/link';
+import { useApps, useCurrentApp } from '@/lib/current-app';
 
 interface Connector {
   id: string;
@@ -48,6 +50,11 @@ export default function ConnectorsPage() {
 function Marketplace() {
   const [list, setList] = useState<Connector[] | null>(null);
   const [q, setQ] = useState('');
+  const apps = useApps();
+  const { app } = useCurrentApp(apps);
+  // The form lives on an app's page: the app you are on, else the first one, else add one first.
+  const target = app ?? apps?.[0] ?? null;
+  const connectHref = (id: string) => (target ? `/apps/${target.id}?connect=${id}` : '/welcome');
   useEffect(() => {
     api<{ data: Connector[] }>('/connectors').then((r) => setList(r.data));
   }, []);
@@ -58,7 +65,7 @@ function Marketplace() {
     <>
       <PageHead
         title="Connectors"
-        lead={`Every tool Orbitry can read from or post to: ${list.length} in all. Connect one from an app’s page, where each shows where to find its keys.`}
+        lead={`Every tool Orbitry can read from or post to: ${list.length} in all. Connect opens the form on ${target ? `${target.name}’s page` : 'an app’s page'}, with a short guide to its keys.`}
         guide={{
           id: 'connectors',
           steps: [
@@ -92,6 +99,8 @@ function Marketplace() {
                       <span key={cap} className="badge">{CAP_LABEL[cap] ?? cap}</span>
                     ))}
                   </div>
+                  <div className="row" style={{ gap: 10, marginTop: 'auto' }}>
+                    <Link href={connectHref(c.id)} className="button">Connect</Link>
                   <span className="muted" style={{ fontSize: 12 }}>
                     {c.source !== 'builtin' && `${c.source}${c.version ? `@${c.version}` : ''}${c.author ? ` by ${c.author}` : ''}`}
                     {c.docsUrl && (
@@ -101,6 +110,7 @@ function Marketplace() {
                       </>
                     )}
                   </span>
+                  </div>
                 </div>
               ))}
             </div>

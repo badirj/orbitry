@@ -55,7 +55,7 @@ export default function PricingPage() {
             interval={interval}
             featured={p.id === 'pro'}
             action={
-              <Link href="/login?mode=signup" className={`button plan-btn ${p.id === 'pro' ? 'primary' : ''}`}>
+              <Link href={p.id === 'free' ? '/login?mode=signup' : `/login?mode=signup&plan=${p.id}`} className={`button plan-btn ${p.id === 'pro' ? 'primary' : ''}`}>
                 {p.id === 'free' ? 'Start free' : `Start with ${p.name}`} <ArrowRight size={14} />
               </Link>
             }

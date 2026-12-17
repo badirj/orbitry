@@ -1364,6 +1364,12 @@ a.move:hover { background: rgba(var(--ink), 0.04); }
 .plan-up { grid-column: 1 / -1; text-align: center; padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; text-decoration: none; color: #3b2503;
   background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 6px 16px -8px rgba(245,158,11,0.9); transition: transform 0.15s; }
 .plan-up:hover { transform: translateY(-1px); }
+/* No paid plan on sale: a plain link to the plans, not a promise. */
+.plan-up.quiet { padding: 5px 11px; color: var(--text); background: rgba(var(--ink), 0.06); box-shadow: none; font-weight: 600; }
+.plan-card.over { border-color: rgba(244,63,94,0.3); }
+.plan-card.over .plan-text span { color: var(--soft-red); }
+.plan-ring.over .fill { stroke: #f43f5e; }
+.plan-ring.over text { fill: var(--soft-red); }
 
 .side-user { position: relative; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(var(--ink), 0.07); }
 .side-user-btn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: inherit; text-align: left; }

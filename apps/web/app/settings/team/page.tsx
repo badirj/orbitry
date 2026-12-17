@@ -81,7 +81,7 @@ function Team({ canWrite }: { canWrite: boolean }) {
               <div className="muted" style={{ fontSize: 12.5 }}>Invited as {i.role} · expires {fmt.date(i.expiresAt)}</div>
             </div>
             <span className="badge pending">invited</span>
-            {canWrite && <button onClick={() => run(() => api(`/invites/${i.id}`, { method: 'DELETE' }))}>Revoke</button>}
+            {canWrite && <button onClick={() => confirm(`Revoke the invite for ${i.email}? Its link stops working.`) && run(() => api(`/invites/${i.id}`, { method: 'DELETE' }))}>Revoke</button>}
           </div>
         ))}
       </div>

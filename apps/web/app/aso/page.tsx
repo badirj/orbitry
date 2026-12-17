@@ -152,6 +152,7 @@ function Aso({ me }: { me: Me }) {
   }
 
   async function remove(k: Keyword) {
+    if (!confirm(`Stop tracking "${k.term}"? Its rank history is removed too.`)) return;
     setRes((r) => r && { ...r, data: r.data.filter((x) => x.id !== k.id) });
     await api(`/aso/keywords/${k.id}`, { method: 'DELETE' }).catch((e) => toast('err', e.message));
   }

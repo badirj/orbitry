@@ -20,7 +20,7 @@ interface Preview {
   results: { name: string; value: number | null; outcome: string }[];
 }
 
-const OPS: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤' };
+const OPS: Record<string, string> = { gt: 'above', gte: 'at or above', lt: 'below', lte: 'at or below' };
 /** Plain names for the campaign numbers a rule can watch. */
 const METRICS: Record<string, string> = {
   cpi: 'Cost per install',
@@ -40,6 +40,7 @@ function Rules({ canWrite }: { canWrite: boolean }) {
   const [rules, setRules] = useState<Rule[]>([]);
   const [preview, setPreview] = useState<Record<string, Preview>>({});
   const [error, setError] = useState<string | null>(null);
+  const [action, setAction] = useState('pause');
   const load = () => api<{ data: Rule[] }>('/rules').then((r) => setRules(r.data));
   useEffect(() => {
     load().catch((e) => setError(e.message));
@@ -77,6 +78,7 @@ function Rules({ canWrite }: { canWrite: boolean }) {
         },
       });
       form.reset();
+      setAction('pause');
     });
   }
 
@@ -154,8 +156,8 @@ function Rules({ canWrite }: { canWrite: boolean }) {
             </div>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <span className="tok kw" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>Then</span>
-              <label>Action<select name="action" defaultValue="pause"><option value="pause">pause</option><option value="change_budget">change budget</option><option value="notify">notify only</option></select></label>
-              <label>Budget change (%)<input name="pct" type="number" min={-90} max={100} defaultValue={-20} /></label>
+              <label>Action<select name="action" value={action} onChange={(e) => setAction(e.target.value)}><option value="pause">Pause the campaign</option><option value="change_budget">Change its budget</option><option value="notify">Only notify me</option></select></label>
+              {action === 'change_budget' && <label>Budget change (%)<input name="pct" type="number" min={-90} max={100} defaultValue={-20} /></label>}
               <label>Cooldown (hours)<input name="cooldownHours" type="number" min={1} defaultValue={24} /></label>
             </div>
             <button className="primary">Create rule</button>

@@ -4,6 +4,7 @@ import { Check, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useBilling } from '@/lib/billing';
 import { useToast } from './Toast';
 
 interface Variant { hook: string; caption: string; hashtags: string[]; angle: string; text: string }
@@ -43,6 +44,7 @@ const TONES = ['Playful', 'Bold', 'Helpful', 'Story', 'Minimal'];
 /** "Write with AI": brief in, three caption options out, informed by the app's best posts. */
 export function AiComposer({ appId, platforms, onUse }: { appId?: string; platforms: string[]; onUse: (text: string, hook: string) => void }) {
   const status = useAi();
+  const billing = useBilling();
   const toast = useToast();
   const [brief, setBrief] = useState('');
   const [tone, setTone] = useState<string | null>(null);
@@ -52,6 +54,8 @@ export function AiComposer({ appId, platforms, onUse }: { appId?: string; platfo
 
   if (!status) return null;
   if (!status.enabled) {
+    // Hosted customers cannot set server variables, so the hint is only for people running their own server.
+    if (billing?.cloud !== false) return null;
     return (
       <div className="ai-box muted" style={{ fontSize: 13 }}>
         <span className="ai-spark"><Sparkles size={13} /></span> The writing assistant is off. Set <code>ANTHROPIC_API_KEY</code> on the server to get caption ideas that learn from your best posts.

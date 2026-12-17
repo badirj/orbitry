@@ -37,6 +37,7 @@ function Goals({ canWrite }: { canWrite: boolean }) {
   }, [appId]);
 
   async function remove(g: Goal) {
+    if (!confirm(`Delete the ${g.label} goal?`)) return;
     setGoals((l) => l && l.filter((x) => x.id !== g.id));
     await api(`/goals/${g.id}`, { method: 'DELETE' }).catch((e) => toast('err', e.message));
   }

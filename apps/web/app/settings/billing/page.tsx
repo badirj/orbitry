@@ -46,6 +46,7 @@ function BillingBody({ isOwner }: { isOwner: boolean }) {
   if (!billing) return <h1>Plan and billing</h1>;
   if (!billing.cloud) return <SelfHosted billing={billing} />;
   const current = billing.plans.find((p) => p.id === billing.plan)!;
+  const over = (Object.keys(LIMIT_LABEL) as LimitKey[]).filter((k) => billing.limits[k] !== null && billing.usage[k] > billing.limits[k]!);
 
   return (
     <>
@@ -57,6 +58,12 @@ function BillingBody({ isOwner }: { isOwner: boolean }) {
           : ''}
         .{billing.status === 'past_due' && <span className="error"> The last payment failed: update the card to keep the plan.</span>}
       </p>
+      {over.length > 0 && (
+        <p className="error" role="status" style={{ marginTop: -4 }}>
+          You use more than {current.name} includes ({over.map((k) => `${LIMIT_LABEL[k].toLowerCase()}: ${billing.usage[k]} of ${billing.limits[k]}`).join(', ')}). What you have keeps working;
+          adding more needs a bigger plan or removing some first.
+        </p>
+      )}
 
       <div className="card usage-card">
         {(Object.keys(LIMIT_LABEL) as LimitKey[]).map((k) => {

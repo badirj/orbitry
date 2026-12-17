@@ -8,6 +8,7 @@ import { Typewriter, useAi } from '@/components/AiComposer';
 import { CountUp, Item, Sparkline, Stagger, spring } from '@/components/motion';
 import { Shell, type Me } from '@/components/Shell';
 import { useToast } from '@/components/Toast';
+import { useBilling } from '@/lib/billing';
 import { api } from '@/lib/api';
 import { PageHead } from '@/components/PageGuide';
 
@@ -511,10 +512,13 @@ function Finder({ onTracked }: { onTracked: () => void }) {
 /** "Creative brief": the assistant reads the longest-running ads and proposes angles and ideas. */
 function BriefPanel({ competitorIds }: { competitorIds: string[] }) {
   const status = useAi();
+  const billing = useBilling();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [brief, setBrief] = useState<Brief | null>(null);
   if (!status) return null;
+  // Hosted customers cannot set server variables: without AI there is nothing to show them here.
+  if (!status.enabled && billing?.cloud !== false) return null;
 
   async function go() {
     setBusy(true);

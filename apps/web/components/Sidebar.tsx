@@ -326,7 +326,8 @@ export function SidebarBody({
   );
 }
 
-const LIMIT_NAME: Record<LimitKey, string> = { apps: 'apps', connections: 'sources', members: 'seats', competitors: 'competitors' };
+const LIMIT_NAME: Record<LimitKey, [string, string]> = { apps: ['app', 'apps'], connections: ['source', 'sources'], members: ['seat', 'seats'], competitors: ['competitor', 'competitors'] };
+const limitText = (w: { k: LimitKey; used: number; max: number }) => `${w.used} of ${w.max} ${LIMIT_NAME[w.k][w.max === 1 ? 0 : 1]}`;
 
 /** Free plan only: how close the workspace is to its limit, as a ring, with the upgrade button. */
 function PlanCard({ collapsed }: { collapsed: boolean }) {
@@ -338,29 +339,35 @@ function PlanCard({ collapsed }: { collapsed: boolean }) {
     .map((k) => ({ k, used: billing.usage[k] ?? 0, max: billing.limits[k]! }))
     .sort((a, b) => b.used / b.max - a.used / a.max)[0];
   const pct = worst ? Math.min(1, worst.used / worst.max) : 0;
+  // Over the limit (e.g. after a downgrade): what exists keeps working, adding more is refused.
+  const over = !!worst && worst.used > worst.max;
+  const full = !!worst && worst.used === worst.max;
+  // Only promise an upgrade when a paid plan can actually be bought here.
+  const canUpgrade = billing.canPurchase && billing.plans.some((p) => p.id !== 'free' && p.available);
+  const status = !worst ? 'Upgrade for more' : over ? `Over the ${LIMIT_NAME[worst.k][0]} limit` : full ? `${limitText(worst)}: full` : `${limitText(worst)} used`;
   const r = 15;
   const c = 2 * Math.PI * r;
   const ring = (
-    <svg width="38" height="38" viewBox="0 0 38 38" className="plan-ring" aria-hidden>
+    <svg width="38" height="38" viewBox="0 0 38 38" className={`plan-ring ${over ? 'over' : ''}`} aria-hidden>
       <circle cx="19" cy="19" r={r} className="track" />
       <motion.circle cx="19" cy="19" r={r} className="fill" strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - pct) }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
-      <text x="19" y="22.5" textAnchor="middle">{Math.round(pct * 100)}</text>
+      <text x="19" y="22.5" textAnchor="middle">{worst ? `${worst.used}/${worst.max}` : ''}</text>
     </svg>
   );
   if (collapsed)
     return (
-      <Link href="/settings/billing" className="plan-card mini" title={`Free plan: ${worst ? `${worst.used} of ${worst.max} ${LIMIT_NAME[worst.k]}` : ''}. Upgrade`}>
+      <Link href="/settings/billing" className="plan-card mini" title={`Free plan: ${status}. ${canUpgrade ? 'Upgrade' : 'See plans'}`}>
         {ring}
       </Link>
     );
   return (
-    <motion.div className="plan-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div className={`plan-card ${over ? 'over' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       {ring}
       <span className="plan-text">
         <b>Free plan</b>
-        <span>{worst ? `${worst.used} of ${worst.max} ${LIMIT_NAME[worst.k]} used` : 'Upgrade for more'}</span>
+        <span title={over ? 'What you have keeps working; adding more needs a bigger plan.' : undefined}>{status}</span>
       </span>
-      <Link href="/settings/billing" className="plan-up">Upgrade to Pro</Link>
+      <Link href="/settings/billing" className={`plan-up ${canUpgrade ? '' : 'quiet'}`}>{canUpgrade ? 'Upgrade to Pro' : 'See plans'}</Link>
     </motion.div>
   );
 }
@@ -379,7 +386,8 @@ function UserCard({ user, collapsed, onLogout }: { user: { name: string | null; 
     window.addEventListener('keydown', esc);
     return () => (window.removeEventListener('mousedown', close), window.removeEventListener('keydown', esc));
   }, [menu]);
-  const label = user.name ?? user.email;
+  // Without a name, the part of the email before the @ reads better than a placeholder.
+  const label = user.name ?? user.email.split('@')[0]!;
   const initials = label
     .split(/[\s@.]+/)
     .filter(Boolean)
@@ -388,7 +396,7 @@ function UserCard({ user, collapsed, onLogout }: { user: { name: string | null; 
     .join('');
   return (
     <div className="side-user" ref={box}>
-      <button className="side-user-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? label : undefined}>
+      <button className="side-user-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} title={collapsed ? user.email : undefined}>
         <span className="side-avatar">
           {initials}
           <i className="online" />
@@ -396,7 +404,7 @@ function UserCard({ user, collapsed, onLogout }: { user: { name: string | null; 
         {!collapsed && (
           <>
             <span className="side-user-text">
-              <b className="ellipsis">{user.name ?? 'Signed in'}</b>
+              <b className="ellipsis">{label}</b>
               <span className="ellipsis">{plan ? `${plan} plan · ${user.email}` : user.email}</span>
             </span>
             <MoreHorizontal size={15} className="side-more" />
